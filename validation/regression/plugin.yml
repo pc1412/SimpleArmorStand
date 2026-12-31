@@ -1,0 +1,5 @@
+name: SASRegression
+version: '1.0'
+main: sas.regression.LegacyAudit
+api-version: '26.4.1'
+softdepend: [SimpleArmorStand]

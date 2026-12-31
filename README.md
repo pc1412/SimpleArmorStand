@@ -7,8 +7,9 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 ## 설치 / Install
 
 - **Paper 26.4.1** (build 94-beta 기준), **Java 25**
-- [SimpleArmorStand-1.0.0.jar](https://github.com/pc1412/SimpleArmorStand/raw/refs/heads/main/dist/SimpleArmorStand-1.0.0.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
-- 새로 배치한 일반 거치대와 기존에 로드되는 일반 거치대에 자동으로 팔이 생깁니다. 투명·마커·무적 거치대는 보호를 위해 기본적으로 제외합니다.
+- [SimpleArmorStand-1.0.1.jar](https://github.com/pc1412/SimpleArmorStand/releases/download/v1.0.1/SimpleArmorStand-1.0.1.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
+- 새로 아이템으로 배치한 거치대(플레이어 또는 디스펜서)에만 팔이 생깁니다. 기존 거치대와 명령어/플러그인 소환 거치대는 자동으로 변경하지 않습니다. 투명·마커·무적 거치대는 기본적으로 제외합니다.
+- **1.0.0에서 반드시 업그레이드하세요.** 서버를 종료하고 월드를 백업한 뒤 이전 JAR를 제거하십시오. 1.0.0에서 이미 변경된 엔티티는 자동 복구하거나 자동 등록하지 않습니다. 기존 거치대를 다시 배치할 때에만 새 관리 대상으로 등록됩니다.
 - 서버 전용 플러그인입니다. Fabric 모드나 클라이언트 JAR가 아닙니다.
 
 ## 사용 방법 / Controls
@@ -16,7 +17,7 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 | 조작 | 기능 |
 |---|---|
 | 일반 설치 | 양팔 표시 |
-| 웅크리기 + 우클릭 | 13개의 자세를 순환 |
+| 웅크리기 + 우클릭 | 관리 대상 거치대에서 13개의 자세를 순환 |
 | 아이템을 들고 거치대 기준 오른쪽 클릭 | 오른손에 아이템 1개 장착 |
 | 아이템을 들고 거치대 기준 왼쪽 클릭 | 왼손에 아이템 1개 장착 |
 | 빈손으로 몸통 중앙 높이의 좌/우 가장자리 클릭 | 해당 손 아이템 회수 |
@@ -85,7 +86,7 @@ JDK 25, Maven 3.9 이상:
 mvn clean package
 ```
 
-결과: `target/SimpleArmorStand-1.0.0.jar`.
+결과: `target/SimpleArmorStand-1.0.1.jar`.
 
 공식 Paper 26.4.1 build 94 배포본이 준비된 서버 디렉터리의 라이브러리로 빌드하는 대안도 제공합니다.
 
@@ -93,7 +94,7 @@ mvn clean package
 python3 scripts/build-paper.py /path/to/prepared-paper-server /path/to/annotations-26.0.2.jar
 ```
 
-결과: `build/SimpleArmorStand-1.0.0.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper 또는 Minecraft 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다.
+결과: `build/SimpleArmorStand-1.0.1.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper 또는 Minecraft 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다.
 
 자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md), 검증용 코드는 [validation/](validation/)에서 확인하세요. 검증용 서버/클라이언트 플러그인은 실운영 환경에 설치하지 마세요.
 

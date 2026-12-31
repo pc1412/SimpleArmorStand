@@ -1,10 +1,14 @@
+SimpleArmorStand 1.0.1 — Paper 26.4.1 build 94 / local actual 26.4.1 client
+Tested SHA-256: 03d1c22ad33a03e45b0cd48e8570424fd50ba72cf6790dc10fd52f2865484974
 SAS_PASS shapeless shrink PDC
 SAS_PASS mini native entity meta
 SAS_PASS shapeless grow
 SAS_PASS mini cannot shrink again
 SAS_PASS normal cannot grow
+SAS_PASS plugin spawn remains unmanaged
 SAS_PASS marker/invisible untouched
 SAS_PASS invulnerable untouched
+SAS_PASS ordinary dispenser placement managed
 SAS_PASS normal stand auto arms
 SAS_PASS redstone comparator strength 0 (actual 0)
 SAS_PASS redstone comparator strength 1 (actual 1)
@@ -68,8 +72,7 @@ SAS_PASS mini recovery native break, separate equipment drop
 SAS_PASS STEP 12
 SAS_PASS mini dispenser placement
 SAS_PASS dispenser consumes exactly one
+SAS_PASS DISPENSER_READY
+SAS_PASS ordinary native player placement managed
 SAS_PASS ALL_REAL_SERVER_TESTS
-
-Server exit: normal shutdown
-Maven clean package: BUILD SUCCESS
-Tested JAR SHA-256: bdb15d6b230c6cb5056781194bac501b8ea78512f8a11a1df254c980232e9eb7
+SAS_PASS STEP 13

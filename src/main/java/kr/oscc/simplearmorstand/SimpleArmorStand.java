@@ -9,6 +9,8 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.block.data.Directional;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
@@ -16,6 +18,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
@@ -32,12 +36,19 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
     private final Map<UUID, Tracked> stands = new HashMap<>();
     private final Map<UUID, Recent> recent = new HashMap<>();
     private record Recent(UUID stand, int tick) {}
+    private record BlockPosition(UUID world, int x, int y, int z) {
+        static BlockPosition of(Location l) {
+            return new BlockPosition(l.getWorld().getUID(),l.getBlockX(),l.getBlockY(),l.getBlockZ());
+        }
+    }
+    private record Dispense(int tick, boolean mini) {}
+    private final Map<BlockPosition, Dispense> dispenses = new HashMap<>();
     private static final class Tracked {
         final ArmorStand stand;
         int lastPower;
         Tracked(ArmorStand stand, int lastPower) { this.stand = stand; this.lastPower = lastPower; }
     }
-    private NamespacedKey poseKey, powerKey;
+    private NamespacedKey poseKey, powerKey, managedKey;
     private MiniItems items;
     private RedstoneReader redstone;
     private BukkitTask task;
@@ -50,6 +61,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         dualHands = getConfig().getBoolean("dual-hands", true);
         manualPoses = getConfig().getBoolean("manual-poses", true);
         int interval = Math.clamp(getConfig().getInt("redstone.check-interval-ticks", 1), 1, 20);
+        managedKey = new NamespacedKey(this, "managed");
         poseKey = new NamespacedKey(this, "pose");
         powerKey = new NamespacedKey(this, "last_power");
         items = new MiniItems(this);
@@ -61,13 +73,14 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         }
         // All entity operations remain on the primary Paper thread. Nothing is forced loaded.
         if (redstoneEnabled) task = Bukkit.getScheduler().runTaskTimer(this,this::checkPower,1,interval);
-        getLogger().info("Enabled: 13 poses, reversible mini stands, independent hands, redstone=" + redstoneEnabled);
+        getLogger().info("Enabled: newly placed stands only; 13 poses, reversible mini stands, independent hands, redstone=" + redstoneEnabled);
     }
 
     @Override public void onDisable() {
         if (task != null) task.cancel();
         stands.clear();
         recent.clear();
+        dispenses.clear();
         if (items != null) items.unregister();
     }
 
@@ -76,9 +89,25 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         return !stand.isMarker() && stand.isVisible() && (!ignoreInvulnerable || !stand.isInvulnerable());
     }
 
-    private void attach(ArmorStand stand) {
+    // Fail closed: old entities, including those changed by 1.0.0, are never adopted.
+    private boolean managed(ArmorStand stand) {
+        return stand.getPersistentDataContainer().getOrDefault(managedKey,PersistentDataType.BYTE,(byte)0) == (byte)1;
+    }
+
+    private boolean active(ArmorStand stand) {
+        return managed(stand) && eligible(stand);
+    }
+
+    private void activateNew(ArmorStand stand, boolean mini) {
         if (!eligible(stand)) return;
-        if (!stand.hasArms()) stand.setArms(true);
+        stand.setArms(true);
+        if (mini) stand.setSmall(true);
+        stand.getPersistentDataContainer().set(managedKey,PersistentDataType.BYTE,(byte)1);
+    }
+
+    private void attach(ArmorStand stand) {
+        // Loading/registering a saved entity never changes its state.
+        if (!active(stand)) return;
         if (redstoneEnabled) {
             stands.putIfAbsent(stand.getUniqueId(),new Tracked(stand,
                 stand.getPersistentDataContainer().getOrDefault(powerKey,PersistentDataType.INTEGER,-1)));
@@ -87,28 +116,46 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onPlace(EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof ArmorStand stand) || !eligible(stand)) return;
-        stand.setArms(true);
+        if (!(event.getEntity() instanceof ArmorStand stand) || stand.isValid() || !eligible(stand)) return;
         Player player = event.getPlayer();
-        if (player != null && event.getHand() != null
-                && items.isMini(player.getInventory().getItem(event.getHand()))) {
-            // Explicit in case a server implementation ignores the item's native entity data.
-            stand.setSmall(true);
-        }
-        // Native placement owns item consumption, cancellation, collision and spawning.
-        // The add-to-world event registers the entity only after successful addition.
+        if (player == null || event.getHand() == null) return;
+        ItemStack held = player.getInventory().getItem(event.getHand());
+        if (held == null || held.getType() != Material.ARMOR_STAND) return;
+        activateNew(stand,items.isMini(held));
+        // Native placement owns collision, cancellation, item consumption and actual addition.
     }
 
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    // 26.4.1's dispenser supplies DEFAULT as its Bukkit spawn reason; match only an
+    // uncancelled armor stand dispense, in the exact destination block and same tick.
+    // No load event can consume this: only the fresh spawn event below can.
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void onDispense(BlockDispenseEvent event) {
+        if (event.getBlock().getType() != Material.DISPENSER ||
+            event.getItem().getType() != Material.ARMOR_STAND ||
+            !(event.getBlock().getBlockData() instanceof Directional direction)) return;
+        BlockPosition at = BlockPosition.of(event.getBlock().getRelative(direction.getFacing()).getLocation());
+        Dispense attempt = new Dispense(Bukkit.getCurrentTick(),items.isMini(event.getItem()));
+        dispenses.put(at,attempt);
+        Bukkit.getScheduler().runTask(this,()->dispenses.remove(at,attempt));
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onSpawn(EntitySpawnEvent event) {
-        if (event.getEntity() instanceof ArmorStand stand && eligible(stand) && !stand.hasArms())
-            stand.setArms(true);
+        if (!(event.getEntity() instanceof ArmorStand stand) || managed(stand) ||
+            !(event instanceof CreatureSpawnEvent creature) ||
+            (creature.getSpawnReason() != CreatureSpawnEvent.SpawnReason.DEFAULT &&
+             creature.getSpawnReason() != CreatureSpawnEvent.SpawnReason.DISPENSE_EGG)) return;
+        BlockPosition at = BlockPosition.of(stand.getLocation());
+        Dispense attempt = dispenses.get(at);
+        if (attempt == null || attempt.tick() != Bukkit.getCurrentTick()) return;
+        dispenses.remove(at,attempt);
+        activateNew(stand,attempt.mini());
     }
     @EventHandler
     public void onAdd(EntityAddToWorldEvent event) {
         // New and loaded entities can be mid-section-update inside this callback;
         // changing synced armor-stand flags refreshes entity dimensions.
-        if (event.getEntity() instanceof ArmorStand stand)
+        if (event.getEntity() instanceof ArmorStand stand && managed(stand))
             Bukkit.getScheduler().runTask(this, () -> {
                 if (stand.isValid() && !stand.isDead()) attach(stand);
             });
@@ -126,7 +173,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             Tracked t = iterator.next();
             ArmorStand stand = t.stand;
             if (!stand.isValid() || stand.isDead()) { iterator.remove(); continue; }
-            if (!eligible(stand)) continue;
+            if (!active(stand)) { iterator.remove(); continue; }
             int power = redstone.power(stand.getLocation());
             if (power < 0 || power == t.lastPower) continue;
             // Unpowered existing/manual stands retain their poses on initial load.
@@ -171,7 +218,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void onInteract(PlayerInteractAtEntityEvent event) {
-        if (!(event.getRightClicked() instanceof ArmorStand stand) || !eligible(stand)) return;
+        if (!(event.getRightClicked() instanceof ArmorStand stand) || !active(stand)) return;
         Player p = event.getPlayer();
         if (p.getGameMode() == GameMode.SPECTATOR || !p.hasPermission("simplearmorstand.use")) return;
         EquipmentSlot hand = event.getHand();
@@ -222,12 +269,12 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         // generic interact or a second hand packet accompanies the same click.
         if (event instanceof PlayerInteractAtEntityEvent || event instanceof PlayerArmorStandManipulateEvent) return;
         if (event.getRightClicked() instanceof ArmorStand stand
-                && justHandled(event.getPlayer(),stand)) event.setCancelled(true);
+                && active(stand) && justHandled(event.getPlayer(),stand)) event.setCancelled(true);
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void onDeath(EntityDeathEvent event) {
-        if (!(event.getEntity() instanceof ArmorStand stand) || !stand.isSmall() || !eligible(stand)) return;
+        if (!(event.getEntity() instanceof ArmorStand stand) || !stand.isSmall() || !active(stand)) return;
         // Paper 26.4.1 inserts a broken stand's own ordinary item first, then
         // equipment. Only transform that native drop; never create an extra drop.
         var drops = event.getDrops();

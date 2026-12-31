@@ -52,32 +52,35 @@ public final class ClientAudit implements ClientModInitializer {
             // The server completes the analogue sweep before client startup.
             if(stage==-1 && joined>30){command(c,0);stage=0;elapsed=0;return;}
             elapsed++;
-            if(stage>=0 && stage<=5 && elapsed==8){
+            if(stage>=0 && stage<=5 && elapsed==16){
                 switch(stage){
                     case 0,3,4 -> click(c,-.14,false,false);
                     case 1,2 -> click(c,.14,false,false);
                     case 5 -> click(c,0,true,true);
                 }
             }
-            if(stage>=0 && stage<=5 && elapsed==22){command(c,stage+1);stage++;elapsed=0;return;}
+            if(stage>=0 && stage<=5 && elapsed==38){command(c,stage+1);stage++;elapsed=0;return;}
             if(stage==6){
                 if(elapsed%5==0&&cycle<12){click(c,0,true,true);cycle++;}
                 if(cycle==12&&elapsed>=68){command(c,7);stage++;elapsed=0;}
                 return;
             }
             if(stage>=7&&stage<=10){
-                if(elapsed==8){if(stage<=8)click(c,.14,false,false);else place(c);}
-                if(elapsed==24){command(c,stage+1);stage++;elapsed=0;}
+                if(elapsed==16){if(stage<=8)click(c,.14,false,false);else place(c);}
+                if(elapsed==40){command(c,stage+1);stage++;elapsed=0;}
                 return;
             }
             if(stage==11){
-                if(elapsed==8||elapsed==11){
+                if(elapsed==16||elapsed==19){
                     ArmorStand a=stand(c);if(a==null)throw new AssertionError("no mini to attack");
                     c.getConnection().send(new ServerboundAttackPacket(a.getId()));
                 }
-                if(elapsed==25){command(c,12);stage++;elapsed=0;}
+                if(elapsed==42){command(c,12);stage++;elapsed=0;}
             }
-            if(stage==12&&elapsed>=80){System.out.println("SAS_CLIENT_DONE");c.stop();}
+            if(stage==12&&elapsed==45)c.getConnection().send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+                new BlockHitResult(new Vec3(12.5,100,8.5),Direction.UP,new BlockPos(12,99,8),false),++sequence));
+            if(stage==12&&elapsed==65){command(c,13);stage++;elapsed=0;}
+            if(stage==13&&elapsed>=80){System.out.println("SAS_CLIENT_DONE");c.stop();}
         }catch(Throwable e){e.printStackTrace();System.out.println("SAS_CLIENT_FAIL");c.stop();}
     }
 }

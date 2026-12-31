@@ -27,7 +27,11 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
     private final NamespacedKey poseKey = new NamespacedKey("simplearmorstand","pose");
     private final NamespacedKey powerKey = new NamespacedKey("simplearmorstand","last_power");
     private final NamespacedKey miniKey = new NamespacedKey("simplearmorstand","mini");
+    private final NamespacedKey managedKey = new NamespacedKey("simplearmorstand","managed");
     private int dropTests;
+    boolean managed(ArmorStand s) {
+        return s.getPersistentDataContainer().getOrDefault(managedKey,PersistentDataType.BYTE,(byte)0)==(byte)1;
+    }
     @Override public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this,this);
         getCommand("sascheck").setExecutor(this::command);
@@ -70,7 +74,16 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
             verify(Bukkit.getCraftingRecipe(matrix,world)==null,"mini cannot shrink again");
             matrix[0]=ItemStack.of(Material.ARMOR_STAND); matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
             verify(Bukkit.getCraftingRecipe(matrix,world)==null,"normal cannot grow");
-            target=world.spawn(new Location(world,10.5,100,8.5,0,0),ArmorStand.class);
+            // A plugin-spawned stand must never be adopted; use native dispenser placement for target.
+            ArmorStand unmanaged=world.spawn(new Location(world,5.5,100,5.5),ArmorStand.class);
+            verify(!unmanaged.hasArms() && !managed(unmanaged),"plugin spawn remains unmanaged");
+            unmanaged.remove();
+            Block targetDisp=world.getBlockAt(10,100,7);
+            targetDisp.setType(Material.DISPENSER);
+            Directional targetDir=(Directional)targetDisp.getBlockData();
+            targetDir.setFacing(BlockFace.SOUTH); targetDisp.setBlockData(targetDir,true);
+            ((Dispenser)targetDisp.getState()).getInventory().setItem(0,ItemStack.of(Material.ARMOR_STAND));
+            world.getBlockAt(11,100,7).setType(Material.REDSTONE_BLOCK);
             
             ArmorStand marker=world.spawn(new Location(world,5.5,100,5.5),ArmorStand.class,s->{s.setMarker(true);s.setVisible(false);});
             verify(!marker.hasArms(),"marker/invisible untouched");
@@ -86,7 +99,16 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
             Directional data=(Directional)comp.getBlockData();
             data.setFacing(BlockFace.WEST);
             comp.setBlockData(data,true);
-            checkStrength(0,barrel);
+            Bukkit.getScheduler().runTaskLater(this,()->{
+                try {
+                    target=world.getNearbyEntities(new Location(world,10.5,100,8.5),.8,1,.8).stream()
+                        .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
+                    verify(managed(target)&&target.hasArms(),"ordinary dispenser placement managed");
+                    world.getBlockAt(11,100,7).setType(Material.AIR);
+                    targetDisp.setType(Material.AIR);
+                    checkStrength(0,barrel);
+                }catch(Throwable t){fail(t);}
+            },20);
         } catch(Throwable e){fail(e);}
     }
     void checkStrength(int strength,Block barrel) {
@@ -192,7 +214,7 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                 case 11 -> {
                     miniStand=world.getNearbyEntities(new Location(world,10.5,100,8.5),1,2,1).stream()
                         .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
-                    verify(miniStand.isSmall()&&miniStand.hasArms()&&p.getInventory().getItemInMainHand().isEmpty(),"native mini placement by non-op player");
+                    verify(managed(miniStand)&&miniStand.isSmall()&&miniStand.hasArms()&&p.getInventory().getItemInMainHand().isEmpty(),"native mini placement by non-op player");
                     // Preserve equipment which happens to also be an armour stand item.
                     miniStand.setItem(EquipmentSlot.HAND,ItemStack.of(Material.ARMOR_STAND));
                 }
@@ -207,12 +229,19 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                         try {
                             var spawned=world.getNearbyEntities(new Location(world,8.5,100,7.5),0.8,1,0.8).stream()
                                 .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
-                            verify(spawned.isSmall()&&spawned.hasArms(),"mini dispenser placement");
+                            verify(managed(spawned)&&spawned.isSmall()&&spawned.hasArms(),"mini dispenser placement");
                             verify(((Dispenser)disp.getState()).getInventory().getItem(0)==null,"dispenser consumes exactly one");
-                            pass("ALL_REAL_SERVER_TESTS");
-                            Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,10);
+                            pass("DISPENSER_READY");
                         }catch(Throwable e){fail(e);}
                     },20);
+                    held(Material.ARMOR_STAND,1);
+                }
+                case 13 -> {
+                    var placed=world.getNearbyEntities(new Location(world,12.5,100,8.5),.8,1,.8).stream()
+                        .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
+                    verify(managed(placed)&&placed.hasArms()&&!placed.isSmall()&&p.getInventory().getItemInMainHand().isEmpty(),"ordinary native player placement managed");
+                    pass("ALL_REAL_SERVER_TESTS");
+                    Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,10);
                 }
                 default -> throw new AssertionError("unknown stage");
             }
