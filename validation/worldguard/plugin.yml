@@ -1,0 +1,8 @@
+name: SASWorldGuardAudit
+version: 1.0
+main: sas.worldguard.WorldGuardAudit
+api-version: '26.4.1'
+depend: [SimpleArmorStand, WorldGuard, WorldEdit]
+commands:
+  wgcheck:
+    description: Isolated WorldGuard test harness command

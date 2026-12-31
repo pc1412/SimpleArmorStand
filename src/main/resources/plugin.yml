@@ -1,8 +1,9 @@
 name: SimpleArmorStand
-version: 1.0.2
+version: 1.0.3
 main: kr.oscc.simplearmorstand.SimpleArmorStand
 api-version: '26.4.1'
 author: pc1412
+softdepend: [WorldGuard]
 description: Arms, pose cycling, redstone poses, dual hands and reversible mini armor stands.
 permissions:
   simplearmorstand.use:

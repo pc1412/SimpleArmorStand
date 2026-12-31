@@ -1,6 +1,9 @@
 # Original SimpleArmorStand Java-model presets. Edit all six triples for a pose.
-# Degrees [X, Y, Z], local Bukkit axes. Range: -360 to 360; no external assets.
+# Local Bukkit axes [X, Y, Z]. Default degrees (-360 to 360).
+# Optional unit: radians within an individual pose, or angle-unit: radians for all poses.
+# Radians range: -2pi to 2pi (rounded full-turn values accepted).
 # Stable indices 0-12; changes apply on the next requested pose, never on ordinary load.
+angle-unit: degrees
 poses:
   "0": # Relaxed
     head: [0, 0, 0]

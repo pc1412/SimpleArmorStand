@@ -32,5 +32,18 @@ public final class PoseMathAudit {
         check(Poses.read(cfg,0)==null,"non-numeric rejected");
         cfg.set("poses.0.head",java.util.List.of(5,0,0));
         check(near(Poses.read(cfg,0)[0].getX(),Math.toRadians(5)),"custom degrees accepted");
+        cfg.set("poses.0.unit","radians");
+        cfg.set("poses.0.head",java.util.List.of(0.75,0,6.28319));
+        // Use a full self-authored radian preset.
+        for (String part : new String[]{"body","left-arm","right-arm","left-leg","right-leg"})
+            cfg.set("poses.0."+part,java.util.List.of(0,0,0));
+        check(near(Poses.read(cfg,0)[0].getX(),0.75),"per-pose radians accepted");
+        cfg.set("poses.0.unit","invalid");
+        check(Poses.read(cfg,0)==null,"invalid unit rejected");
+        cfg.set("poses.0.unit",null);
+        cfg.set("angle-unit","radians");
+        check(near(Poses.read(cfg,0)[0].getX(),0.75),"global radians accepted");
+        cfg.set("poses.0.head",java.util.List.of(7,0,0));
+        check(Poses.read(cfg,0)==null,"out of range radians rejected");
     }
 }

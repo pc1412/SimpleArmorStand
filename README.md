@@ -7,7 +7,7 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 ## 설치 / Install
 
 - **Paper 26.4.1** (build 94-beta 기준), **Java 25**
-- [SimpleArmorStand-1.0.2.jar](https://github.com/pc1412/SimpleArmorStand/releases/download/v1.0.2/SimpleArmorStand-1.0.2.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
+- [SimpleArmorStand-1.0.3.jar](https://github.com/pc1412/SimpleArmorStand/releases/download/v1.0.3/SimpleArmorStand-1.0.3.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
 - 새로 아이템으로 배치한 거치대(플레이어 또는 디스펜서)에만 팔이 생깁니다. 기존 거치대와 명령어/플러그인 소환 거치대는 자동으로 변경하지 않습니다. 투명·마커·무적 거치대는 기본적으로 제외합니다.
 - **1.0.0에서 반드시 업그레이드하세요.** 서버를 종료하고 월드를 백업한 뒤 이전 JAR를 제거하십시오. 1.0.0에서 이미 변경된 엔티티는 자동 복구하거나 자동 등록하지 않습니다. 기존 거치대를 다시 배치할 때에만 새 관리 대상으로 등록됩니다.
 - 서버 전용 플러그인입니다. Fabric 모드나 클라이언트 JAR가 아닙니다.
@@ -27,6 +27,22 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 왼쪽/오른쪽은 플레이어가 아니라 **거치대 자신의 방향**입니다. 두 팔은 엔티티의 클릭 판정 범위를 벗어나기 때문에 팔 바깥보다는 몸통 좌우 가장자리를 클릭하세요. 이미 아이템이 있는 손은 플레이어가 아이템을 한 개 들었을 때만 교체할 수 있습니다. 여러 개 든 상태라면 먼저 회수하세요.
 
 Mini stands support the same gestures. Pose selection blends over two server ticks by default, using the shortest wrapped delta on each Euler axis. Redstone takes priority while the stand is powered; the falling edge returns the stand to its default pose. Custom manual poses are preserved when initially loaded without power.
+
+## WorldGuard (optional)
+
+WorldGuard 7 + WorldEdit가 설치되어 있으면 자동 연동합니다. 없어도 정상 동작합니다.
+보호 검사는 플레이어 위치가 아닌 **갑옷 거치대의 실제 위치** 기준입니다. WorldGuard가 계산한 BUILD/INTERACT 및 커스텀 플래그, 우선순위, 부모 지역, 그룹 및 바이패스 권한을 존중합니다. 다른 보호 플러그인의 취소도 계속 적용됩니다.
+
+```text
+/rg flag <region> armorStandUse deny
+/rg flag <region> armorStandUse allow
+/rg flag <region> armorStandUse
+```
+
+- `deny`: SimpleArmorStand의 자세 변경 및 양손 아이템 조작을 제한합니다.
+- `allow`: 커스텀 제한을 해제하되, 기본 BUILD/INTERACT 보호나 다른 플러그인의 취소를 우회하지 않습니다.
+- 값 없이 실행: 해당 지역의 커스텀 설정 제거. WorldGuard가 설치되었지만 연동에 실패하면 커스텀 플레이어 조작은 안전하게 거부됩니다.
+- 레드스톤은 플레이어 조작이 아니므로 이 플래그의 적용 대상이 아닙니다. 기존 레드스톤 동작은 유지합니다.
 
 ## 제작 / Crafting
 
@@ -79,7 +95,7 @@ redstone:
   check-interval-ticks: 1
 ```
 
-`plugins/SimpleArmorStand/poses.yml`에서 0~12번 자세를 각각 수정할 수 있습니다. 머리, 몸통, 양팔, 양다리의 각 값을 Java 모델의 로컬 XYZ 각도(도 단위, -360~360)로 설정하세요. 누락되거나 잘못된 자세는 기본값으로 대체됩니다. 서버 재시작 뒤 새 자세 선택 시 적용하며 기존 거치대를 일괄 변경하지 않습니다. 설정 파일을 삭제하면 다음 시작 시 기본 파일이 다시 생성됩니다.
+`plugins/SimpleArmorStand/poses.yml`에서 0~12번 자세를 각각 수정할 수 있습니다. 머리, 몸통, 양팔, 양다리의 각 값을 Java 모델의 로컬 XYZ 각도(기본 도 단위, -360~360)로 설정하세요. 1.0.3에서는 `angle-unit: radians`(전체) 또는 개별 자세에 `unit: radians`를 추가하여 라디안(-2π~2π, 반올림된 한 바퀴 포함)으로 입력할 수도 있습니다. 1.0.2의 기존 파일은 별도 변경 없이 도 단위로 처리됩니다. 누락되거나 잘못된 자세는 기본값으로 대체됩니다. 서버 재시작 뒤 새 자세 선택 시 적용하며 기존 거치대를 일괄 변경하지 않습니다. 설정 파일을 삭제하면 다음 시작 시 기본 파일이 다시 생성됩니다.
 
 `simplearmorstand.use` 권한(기본 true)은 커스텀 자세·손 조작에 적용됩니다. 바닐라 장비 처리는 그대로 유지합니다. 배치 보호·타 플러그인의 상호작용 이벤트 취소·장비 잠금은 존중하도록 구현했습니다. 플러그인은 타인의 취소를 우회하지 않으며, 별도의 소유권 시스템을 추가하지 않습니다.
 
@@ -91,17 +107,22 @@ JDK 25, Maven 3.9 이상:
 mvn clean package
 ```
 
-결과: `target/SimpleArmorStand-1.0.2.jar`.
+결과: `target/SimpleArmorStand-1.0.3.jar`.
 
 공식 Paper 26.4.1 build 94 배포본이 준비된 서버 디렉터리의 라이브러리로 빌드하는 대안도 제공합니다.
 
 ```sh
-python3 scripts/build-paper.py /path/to/prepared-paper-server /path/to/annotations-26.0.2.jar
+python3 scripts/build-paper.py /path/to/prepared-paper-server /path/to/annotations-26.0.2.jar /path/to/worldguard.jar /path/to/worldedit.jar
 ```
 
-결과: `build/SimpleArmorStand-1.0.2.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper 또는 Minecraft 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다.
+결과: `build/SimpleArmorStand-1.0.3.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper, Minecraft, WorldGuard, WorldEdit 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다. Maven 빌드에서는 WorldGuard 7.0.22 및 해당 버전의 WorldEdit 7.4.6 API를 provided 범위로 사용하며, 실제 26.4.1 서버 연동 검증에는 WorldEdit 7.4.7-beta-01을 사용했습니다.
 
 자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md), 검증용 코드는 [validation/](validation/)에서 확인하세요. 검증용 서버/클라이언트 플러그인은 실운영 환경에 설치하지 마세요.
+
+## References
+
+- [Kurasava/Bedrock-Armor-Stands](https://github.com/Kurasava/Bedrock-Armor-Stands/tree/master) — reviewed for the legacy `armorStandUse` flag, Java Euler-angle representation, and integration design. The source branch has 16 entries and a different indexing scheme; it does not replace this plugin's 13 presets. No source code or pose table was copied.
+- [WorldGuard protection queries](https://worldguard.enginehub.org/en/latest/developer/regions/protection-query/) — official API used by the independent optional region adapter.
 
 ## License
 

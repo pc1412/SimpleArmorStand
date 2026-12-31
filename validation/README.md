@@ -2,7 +2,7 @@
 
 Tested on 2027-01-01 (KST), OpenJDK 25.0.5.1, Linux, official Paper 26.4.1 build 94-beta and an offline Java 26.4.1 client with Fabric Loader 0.20.1 and Fabric API 0.170.1+26.4.1. The client used software OpenGL and a loopback-only server, not any production server or user PC.
 
-The production JAR in `dist/` is byte-for-byte identical to the plugin loaded by this test server. The 1.0.2 production JAR was built with scripts/build-paper.py against the actual Paper API.
+The production JAR in `dist/` is byte-for-byte identical to the plugin loaded by this test server. The production JARs were built with scripts/build-paper.py against the actual Paper API; 1.0.3 also compiles against the installed WorldGuard and WorldEdit API jars.
 
 See [server-test-results.txt](server-test-results.txt) for extracted assertions. Offline Mojang services/update-check warnings were expected; those services were not needed for the checks.
 
@@ -30,3 +30,16 @@ The independent regression harness is in `regression/`. Compile `LegacyAudit.jav
 The saved-world regression ran phase 0 without SimpleArmorStand, phase 1 with the unchanged v1.0.1 production JAR, and phase 2 with v1.0.2. It checks that the previous managed custom pose survives an ordinary restart, that explicit saved pending transitions resume for managed entities, and that even an unmanaged stand carrying a pending marker is not adopted. The stored pending fixture deliberately simulates an interrupted transition rather than forcing a live chunk unload at an exact tick.
 
 These tests verify state and Java client interaction, not pixel-for-pixel Bedrock rendering. No official Bedrock pose angles or animation assets are included.
+
+## 1.0.3 optional WorldGuard integration
+
+The same production 1.0.3 jar passed the normal independent Java client and 16-signal sweep without WorldGuard installed. It passed the saved-world regression with a 1.0.2 → 1.0.3 upgrade. The pose audit adds per-pose/global radians and invalid-unit / out-of-range tests.
+
+A separate server/client pair used official WorldGuard 7.0.22 and WorldEdit 7.4.7-beta-01 on Paper 26.4.1 build 94. Compile `worldguard/WorldGuardAudit.java` with the actual Paper, WorldGuard and WorldEdit jars and package its plugin.yml. Compile `worldguard/WGClientAudit.java` with the actual Fabric/Minecraft dependencies and package its fabric.mod.json. Run the server with this plugin and the audit plugin on isolated loopback port 25593, whitelist the dummy SASTest player and start the audit client. Do not use these audit plugins on a production server. See [worldguard-test-results.txt](worldguard-test-results.txt).
+- Real non-op client clicks from outside the protected region toward an explicitly managed fixture inside it.
+- Guest denied, member and owner allowed, custom deny and native interact deny respected.
+- Overlapping deny at equal priority and higher priority allow, custom allow cannot bypass normal build protection.
+- Denied hand item transfer preserves the stack; allowed transfer moves exactly one item.
+- Parent/group/bypass evaluation is delegated to WorldGuard's native query/session APIs; those individual variants were not separately exercised by this harness.
+
+Official release versions: https://modrinth.com/plugin/worldguard/version/7.0.22 and https://modrinth.com/plugin/worldedit/version/7.4.7-beta-01 (runtime test). No WorldGuard/WorldEdit implementation is bundled in the production JAR.

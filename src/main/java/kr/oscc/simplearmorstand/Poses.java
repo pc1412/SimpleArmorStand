@@ -10,7 +10,7 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.EulerAngle;
 
-/** Independent Java-model presets. File values are degrees in Bukkit's local part axes. */
+/** Independent Java-model presets. File values use degrees or radians in Bukkit's local part axes. */
 final class Poses {
     static final int COUNT = 13;
     private static final String[] PARTS = {"head","body","left-arm","right-arm","left-leg","right-leg"};
@@ -47,16 +47,22 @@ final class Poses {
 
     /** Require all six finite triples, or fall back atomically for the entire preset. */
     static EulerAngle[] read(YamlConfiguration config, int index) {
+        String prefix = "poses."+index+".";
+        String unit = config.getString(prefix+"unit",config.getString("angle-unit","degrees"));
+        boolean radians = "radians".equalsIgnoreCase(unit);
+        if (!radians && !"degrees".equalsIgnoreCase(unit)) return null;
+        // Allow rounded representations of one full revolution (6.28319).
+        double limit = radians ? 2*Math.PI+1e-5 : 360;
         EulerAngle[] output = new EulerAngle[PARTS.length];
         for (int i = 0; i < PARTS.length; i++) {
-            List<?> values = config.getList("poses."+index+"."+PARTS[i]);
+            List<?> values = config.getList(prefix+PARTS[i]);
             if (values == null || values.size() != 3) return null;
             double[] r = new double[3];
             for (int j = 0; j < 3; j++) {
                 if (!(values.get(j) instanceof Number n)) return null;
                 double d = n.doubleValue();
-                if (!Double.isFinite(d) || Math.abs(d) > 360) return null;
-                r[j] = Math.toRadians(d);
+                if (!Double.isFinite(d) || Math.abs(d) > limit) return null;
+                r[j] = radians ? d : Math.toRadians(d);
             }
             output[i] = new EulerAngle(r[0],r[1],r[2]);
         }

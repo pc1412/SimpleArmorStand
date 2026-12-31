@@ -1,0 +1,28 @@
+WG_PASS legacy armorStandUse flag registered
+WG_PASS target protected
+WG_PASS outside click origin
+WG_PASS SAS active with real WorldGuard
+WG_PASS SERVER_READY
+WG_PASS non-op test player
+WG_PASS STEP 0
+WG_PASS outside guest cannot change pose inside
+WG_PASS STEP 1
+WG_PASS region member can change pose
+WG_PASS STEP 2
+WG_PASS custom deny blocks member
+WG_PASS STEP 3
+WG_PASS native interact deny blocks member
+WG_PASS STEP 4
+WG_PASS equal-priority overlapping deny wins
+WG_PASS STEP 5
+WG_PASS higher-priority allow beats lower custom deny
+WG_PASS STEP 6
+WG_PASS custom allow does not bypass native build protection
+WG_PASS STEP 7
+WG_PASS custom deny prevents hand item transfer
+WG_PASS STEP 8
+WG_PASS allowed member can equip one item
+WG_PASS STEP 9
+WG_PASS owner can change pose
+WG_PASS ALL_WORLDGUARD_TESTS
+WG_PASS STEP 10

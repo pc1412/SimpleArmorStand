@@ -36,3 +36,7 @@ POSE_PASS non-finite rejected
 POSE_PASS out of range rejected
 POSE_PASS non-numeric rejected
 POSE_PASS custom degrees accepted
+POSE_PASS per-pose radians accepted
+POSE_PASS invalid unit rejected
+POSE_PASS global radians accepted
+POSE_PASS out of range radians rejected

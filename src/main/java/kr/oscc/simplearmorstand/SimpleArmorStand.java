@@ -56,6 +56,19 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
     private RedstoneReader redstone;
     private BukkitTask task, transitionTask;
     private boolean ignoreInvulnerable, redstoneEnabled, dualHands, manualPoses;
+    private RegionAccess regionAccess = (player, stand) -> true;
+
+    @Override public void onLoad() {
+        if (Bukkit.getPluginManager().getPlugin("WorldGuard") == null) return;
+        try {
+            regionAccess = new WorldGuardAccess(getLogger());
+            getLogger().info("WorldGuard armorStandUse integration registered.");
+        } catch (RuntimeException | LinkageError e) {
+            // Never downgrade to an allow-all policy when an installed WG hook fails.
+            regionAccess = (player, stand) -> false;
+            getLogger().severe("WorldGuard integration failed; custom player interactions disabled: " + e);
+        }
+    }
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -260,10 +273,16 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
      */
     private boolean permitted(Player p, ArmorStand stand, EquipmentSlot slot, EquipmentSlot hand,
                               ItemStack held, ItemStack old) {
+        if (!regionAccess.permits(p,stand)) {
+            p.sendMessage(net.kyori.adventure.text.Component.text("You cannot edit this armor stand here.",
+                net.kyori.adventure.text.format.NamedTextColor.RED));
+            return false;
+        }
         var guard = new PlayerArmorStandManipulateEvent(p,stand,HandTransfer.copy(held),
             HandTransfer.copy(old),slot,hand);
         Bukkit.getPluginManager().callEvent(guard);
-        return !guard.isCancelled() && stand.isValid() && !stand.isDead()
+        return !guard.isCancelled() && stand.isValid() && !stand.isDead() && active(stand)
+            && regionAccess.permits(p,stand)
             && HandTransfer.copy(p.getInventory().getItem(hand)).equals(HandTransfer.copy(held))
             && HandTransfer.copy(stand.getItem(slot)).equals(HandTransfer.copy(old));
     }
