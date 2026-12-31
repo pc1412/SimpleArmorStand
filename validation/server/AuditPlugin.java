@@ -2,6 +2,8 @@ package sas.audit;
 
 import com.destroystokyo.paper.inventory.meta.ArmorStandMeta;
 import java.util.Arrays;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.util.EulerAngle;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -29,6 +31,24 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
     private final NamespacedKey miniKey = new NamespacedKey("simplearmorstand","mini");
     private final NamespacedKey managedKey = new NamespacedKey("simplearmorstand","managed");
     private int dropTests;
+    private int intermediateFrames;
+    private YamlConfiguration presets;
+    private final NamespacedKey pendingKey = new NamespacedKey("simplearmorstand","pose_pending");
+    private EulerAngle[] angles(ArmorStand a) {
+        return new EulerAngle[]{a.getHeadPose(),a.getBodyPose(),a.getLeftArmPose(),a.getRightArmPose(),a.getLeftLegPose(),a.getRightLegPose()};
+    }
+    private boolean matches(ArmorStand a,int index) {
+        String[] parts={"head","body","left-arm","right-arm","left-leg","right-leg"};
+        EulerAngle[] current=angles(a);
+        for(int i=0;i<parts.length;i++){
+            var expected=presets.getDoubleList("poses."+index+"."+parts[i]);
+            if(expected.size()!=3) return false;
+            double[] got={current[i].getX(),current[i].getY(),current[i].getZ()};
+            for(int j=0;j<3;j++)
+                if(Math.abs(Math.IEEEremainder(got[j]-Math.toRadians(expected.get(j)),2*Math.PI))>1e-5) return false;
+        }
+        return true;
+    }
     boolean managed(ArmorStand s) {
         return s.getPersistentDataContainer().getOrDefault(managedKey,PersistentDataType.BYTE,(byte)0)==(byte)1;
     }
@@ -50,6 +70,12 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
     void prepare() {
         try {
             world=Bukkit.getWorlds().getFirst();
+            var plugin=Bukkit.getPluginManager().getPlugin("SimpleArmorStand");
+            presets=YamlConfiguration.loadConfiguration(new java.io.File(plugin.getDataFolder(),"poses.yml"));
+            Bukkit.getScheduler().runTaskTimer(this,()->{
+                if(target!=null && target.isValid() && target.getPersistentDataContainer().has(pendingKey)
+                    && pose(target)>=0 && !matches(target,pose(target))) intermediateFrames++;
+            },1,1);
             world.setChunkForceLoaded(0,0,true);
             for (int x=4;x<=14;x++) for (int z=4;z<=14;z++) {
                 world.getBlockAt(x,99,z).setType(Material.STONE,false);
@@ -127,8 +153,11 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                     if(strength==0) verify(target.hasArms()&&!target.isSmall(),"normal stand auto arms");
                     int seen=target.getPersistentDataContainer().getOrDefault(powerKey,PersistentDataType.INTEGER,-99);
                     verify(seen==strength,"redstone comparator strength "+strength+" (actual "+seen+")");
-                    if(strength>0)
-                        verify(pose(target)==Math.min(12,Math.max(0,strength-1)),"redstone pose at "+strength);
+                    if(strength>0) {
+                        int index=Math.min(12,Math.max(0,strength-1));
+                        verify(pose(target)==index,"redstone pose at "+strength);
+                        verify(matches(target,index) && !target.getPersistentDataContainer().has(pendingKey),"all six final joint angles at "+strength);
+                    }
                     if(strength<15) checkStrength(strength+1,barrel);
                     else {
                         inv.clear();
@@ -137,6 +166,8 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                                 verify(pose(target)==0 && target.getPersistentDataContainer().get(powerKey,PersistentDataType.INTEGER)==0,"falling edge resets pose");
                                 world.getBlockAt(9,100,8).setType(Material.AIR);
                                 barrel.setType(Material.AIR);
+                                verify(matches(target,0),"falling edge final angles");
+                                verify(intermediateFrames>0,"observed intermediate pose frames before final angles");
                                 pass("SERVER_READY");
                             }catch(Throwable e){fail(e);}
                         },10);
@@ -187,10 +218,10 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                     empty();
                 }
                 case 6 -> {
-                    verify(pose(target)==1,"sneak pose advances once with duplicate offhand packet");
+                    verify(pose(target)==1 && matches(target,1),"sneak pose advances once with duplicate offhand packet");
                 }
                 case 7 -> {
-                    verify(pose(target)==0,"all 13 poses cycle");
+                    verify(pose(target)==0 && matches(target,0),"all 13 poses cycle");
                     deny=true;
                     held(Material.DIAMOND,1);
                 }

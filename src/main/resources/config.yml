@@ -6,3 +6,6 @@ redstone:
   enabled: true
   # 1 tick = 50 ms at 20 TPS. Increase for unusually large armor-stand builds.
   check-interval-ticks: 1
+
+# Pose transitions at 20 TPS: 2 ticks = 100 ms; 0 = immediate.
+pose-transition-ticks: 2

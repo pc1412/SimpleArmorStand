@@ -48,10 +48,13 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         int lastPower;
         Tracked(ArmorStand stand, int lastPower) { this.stand = stand; this.lastPower = lastPower; }
     }
-    private NamespacedKey poseKey, powerKey, managedKey;
+    private NamespacedKey poseKey, powerKey, managedKey, pendingKey;
+    private Poses poses;
+    private int transitionTicks;
+    private final Map<UUID, PoseTransition> transitions = new HashMap<>();
     private MiniItems items;
     private RedstoneReader redstone;
-    private BukkitTask task;
+    private BukkitTask task, transitionTask;
     private boolean ignoreInvulnerable, redstoneEnabled, dualHands, manualPoses;
 
     @Override public void onEnable() {
@@ -64,6 +67,9 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         managedKey = new NamespacedKey(this, "managed");
         poseKey = new NamespacedKey(this, "pose");
         powerKey = new NamespacedKey(this, "last_power");
+        pendingKey = new NamespacedKey(this, "pose_pending");
+        poses = Poses.load(this);
+        transitionTicks = Math.clamp(getConfig().getInt("pose-transition-ticks", 2), 0, 20);
         items = new MiniItems(this);
         items.register();
         if (redstoneEnabled) redstone = new RedstoneReader(getLogger());
@@ -73,11 +79,15 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         }
         // All entity operations remain on the primary Paper thread. Nothing is forced loaded.
         if (redstoneEnabled) task = Bukkit.getScheduler().runTaskTimer(this,this::checkPower,1,interval);
+        transitionTask = Bukkit.getScheduler().runTaskTimer(this,this::tickTransitions,1,1);
         getLogger().info("Enabled: newly placed stands only; 13 poses, reversible mini stands, independent hands, redstone=" + redstoneEnabled);
     }
 
     @Override public void onDisable() {
         if (task != null) task.cancel();
+        if (transitionTask != null) transitionTask.cancel();
+        // A pending PDC target survives shutdown; only these explicit requests resume.
+        transitions.clear();
         stands.clear();
         recent.clear();
         dispenses.clear();
@@ -106,11 +116,17 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
     }
 
     private void attach(ArmorStand stand) {
-        // Loading/registering a saved entity never changes its state.
+        // Ordinary loading never changes state. Only explicitly interrupted poses resume.
         if (!active(stand)) return;
         if (redstoneEnabled) {
             stands.putIfAbsent(stand.getUniqueId(),new Tracked(stand,
                 stand.getPersistentDataContainer().getOrDefault(powerKey,PersistentDataType.INTEGER,-1)));
+        }
+        var data = stand.getPersistentDataContainer();
+        if (data.getOrDefault(pendingKey,PersistentDataType.BYTE,(byte)0) == (byte)1
+                && !transitions.containsKey(stand.getUniqueId())) {
+            int target = data.getOrDefault(poseKey,PersistentDataType.INTEGER,0);
+            applyPose(stand,Math.clamp(target,0,Poses.count()-1));
         }
     }
 
@@ -162,7 +178,11 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
     }
     @EventHandler
     public void onRemove(EntityRemoveFromWorldEvent event) {
-        if (event.getEntity() instanceof ArmorStand) stands.remove(event.getEntity().getUniqueId());
+        if (event.getEntity() instanceof ArmorStand) {
+            UUID id = event.getEntity().getUniqueId();
+            stands.remove(id);
+            transitions.remove(id);
+        }
     }
     @EventHandler
     public void onQuit(PlayerQuitEvent event) { recent.remove(event.getPlayer().getUniqueId()); }
@@ -178,15 +198,47 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             if (power < 0 || power == t.lastPower) continue;
             // Unpowered existing/manual stands retain their poses on initial load.
             // A real falling edge deliberately returns to the default pose.
-            if (power > 0 || t.lastPower > 0) applyPose(stand,Poses.fromPower(power));
+            if ((power > 0 || t.lastPower > 0) &&
+                    (t.lastPower <= 0 || power == 0 || Poses.fromPower(power) != Poses.fromPower(t.lastPower)))
+                applyPose(stand,Poses.fromPower(power));
             t.lastPower = power;
             stand.getPersistentDataContainer().set(powerKey,PersistentDataType.INTEGER,power);
         }
     }
 
     private void applyPose(ArmorStand stand, int index) {
-        Poses.apply(stand,index);
-        stand.getPersistentDataContainer().set(poseKey,PersistentDataType.INTEGER,index);
+        if (!active(stand) || !stand.isValid() || stand.isDead()) return;
+        var data = stand.getPersistentDataContainer();
+        data.set(poseKey,PersistentDataType.INTEGER,index);
+        UUID id = stand.getUniqueId();
+        if (transitionTicks <= 0) {
+            transitions.remove(id);
+            Poses.apply(stand,poses.target(index));
+            data.remove(pendingKey);
+        } else {
+            data.set(pendingKey,PersistentDataType.BYTE,(byte)1);
+            // Retarget from the actual current frame, not from the previous preset.
+            transitions.put(id,new PoseTransition(stand,poses.target(index),transitionTicks));
+        }
+    }
+
+    private void tickTransitions() {
+        Iterator<PoseTransition> it = transitions.values().iterator();
+        while (it.hasNext()) {
+            PoseTransition transition = it.next();
+            ArmorStand stand = transition.stand;
+            if (!stand.isValid() || stand.isDead()) { it.remove(); continue; }
+            if (!active(stand)) {
+                // Stop if a different plugin intentionally changed eligibility.
+                if (managed(stand)) stand.getPersistentDataContainer().remove(pendingKey);
+                it.remove();
+                continue;
+            }
+            if (transition.tick()) {
+                stand.getPersistentDataContainer().remove(pendingKey);
+                it.remove();
+            }
+        }
     }
 
     private boolean justHandled(Player p, ArmorStand stand) {

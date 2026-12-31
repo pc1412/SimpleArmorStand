@@ -7,7 +7,7 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 ## 설치 / Install
 
 - **Paper 26.4.1** (build 94-beta 기준), **Java 25**
-- [SimpleArmorStand-1.0.1.jar](https://github.com/pc1412/SimpleArmorStand/releases/download/v1.0.1/SimpleArmorStand-1.0.1.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
+- [SimpleArmorStand-1.0.2.jar](https://github.com/pc1412/SimpleArmorStand/releases/download/v1.0.2/SimpleArmorStand-1.0.2.jar)를 서버의 `plugins/`에 놓고 서버를 재시작합니다.
 - 새로 아이템으로 배치한 거치대(플레이어 또는 디스펜서)에만 팔이 생깁니다. 기존 거치대와 명령어/플러그인 소환 거치대는 자동으로 변경하지 않습니다. 투명·마커·무적 거치대는 기본적으로 제외합니다.
 - **1.0.0에서 반드시 업그레이드하세요.** 서버를 종료하고 월드를 백업한 뒤 이전 JAR를 제거하십시오. 1.0.0에서 이미 변경된 엔티티는 자동 복구하거나 자동 등록하지 않습니다. 기존 거치대를 다시 배치할 때에만 새 관리 대상으로 등록됩니다.
 - 서버 전용 플러그인입니다. Fabric 모드나 클라이언트 JAR가 아닙니다.
@@ -26,7 +26,7 @@ A server-side Paper plugin for visible armor stand arms, pose cycling, redstone-
 
 왼쪽/오른쪽은 플레이어가 아니라 **거치대 자신의 방향**입니다. 두 팔은 엔티티의 클릭 판정 범위를 벗어나기 때문에 팔 바깥보다는 몸통 좌우 가장자리를 클릭하세요. 이미 아이템이 있는 손은 플레이어가 아이템을 한 개 들었을 때만 교체할 수 있습니다. 여러 개 든 상태라면 먼저 회수하세요.
 
-Mini stands support the same gestures. Redstone takes priority while the stand is powered; the falling edge returns the stand to its default pose. Custom manual poses are preserved when initially loaded without power.
+Mini stands support the same gestures. Pose selection blends over two server ticks by default, using the shortest wrapped delta on each Euler axis. Redstone takes priority while the stand is powered; the falling edge returns the stand to its default pose. Custom manual poses are preserved when initially loaded without power.
 
 ## 제작 / Crafting
 
@@ -61,7 +61,9 @@ Mini stands support the same gestures. Redstone takes priority while the stand i
 | 12 | High step right |
 | 13–15 | Victory |
 
-13가지 자세는 자체 제작한 각도 프리셋입니다. 신호-자세 번호와 조작 방식은 Bedrock 방식과 비슷하지만 게임의 애니메이션 자산이나 회전값을 복제하지 않습니다.
+13가지 자세는 자체 제작한 Java 모델용 각도 프리셋입니다. 신호-자세 번호와 조작 방식은 Bedrock 방식과 비슷하지만 게임의 애니메이션 자산이나 회전값을 복제하지 않으며 시각적으로 완전히 같지는 않습니다. 1.0.2에서는 두 하이 스텝 자세의 팔을 넓게 펼친 독자적인 대칭 디자인으로 개선했습니다.
+
+자세 전환은 기본 2틱(20 TPS 기준 약 100ms) 동안 최단 각도 경로로 보간합니다. 전원 또는 우클릭으로 새 목표가 선택되면 현재 자세에서 이어집니다. 일반 로드 시 저장되어 있던 외형은 유지하고, 명시적으로 요청된 전환 중 언로드/종료된 경우만 다시 이어서 완료합니다.
 
 ## 설정 / Configuration
 
@@ -71,10 +73,13 @@ Mini stands support the same gestures. Redstone takes priority while the stand i
 ignore-invulnerable: true
 manual-poses: true
 dual-hands: true
+pose-transition-ticks: 2 # 0 = 즉시 전환, 최대 20틱
 redstone:
   enabled: true
   check-interval-ticks: 1
 ```
+
+`plugins/SimpleArmorStand/poses.yml`에서 0~12번 자세를 각각 수정할 수 있습니다. 머리, 몸통, 양팔, 양다리의 각 값을 Java 모델의 로컬 XYZ 각도(도 단위, -360~360)로 설정하세요. 누락되거나 잘못된 자세는 기본값으로 대체됩니다. 서버 재시작 뒤 새 자세 선택 시 적용하며 기존 거치대를 일괄 변경하지 않습니다. 설정 파일을 삭제하면 다음 시작 시 기본 파일이 다시 생성됩니다.
 
 `simplearmorstand.use` 권한(기본 true)은 커스텀 자세·손 조작에 적용됩니다. 바닐라 장비 처리는 그대로 유지합니다. 배치 보호·타 플러그인의 상호작용 이벤트 취소·장비 잠금은 존중하도록 구현했습니다. 플러그인은 타인의 취소를 우회하지 않으며, 별도의 소유권 시스템을 추가하지 않습니다.
 
@@ -86,7 +91,7 @@ JDK 25, Maven 3.9 이상:
 mvn clean package
 ```
 
-결과: `target/SimpleArmorStand-1.0.1.jar`.
+결과: `target/SimpleArmorStand-1.0.2.jar`.
 
 공식 Paper 26.4.1 build 94 배포본이 준비된 서버 디렉터리의 라이브러리로 빌드하는 대안도 제공합니다.
 
@@ -94,7 +99,7 @@ mvn clean package
 python3 scripts/build-paper.py /path/to/prepared-paper-server /path/to/annotations-26.0.2.jar
 ```
 
-결과: `build/SimpleArmorStand-1.0.1.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper 또는 Minecraft 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다.
+결과: `build/SimpleArmorStand-1.0.2.jar`. `JAVA_HOME`으로 JDK 25를 지정할 수 있습니다. Paper 또는 Minecraft 바이너리와 의존 라이브러리는 플러그인에 포함하지 않습니다.
 
 자세한 설계는 [docs/DESIGN.md](docs/DESIGN.md), 검증용 코드는 [validation/](validation/)에서 확인하세요. 검증용 서버/클라이언트 플러그인은 실운영 환경에 설치하지 마세요.
 

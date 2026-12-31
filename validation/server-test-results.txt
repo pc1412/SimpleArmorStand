@@ -1,5 +1,3 @@
-SimpleArmorStand 1.0.1 — Paper 26.4.1 build 94 / local actual 26.4.1 client
-Tested SHA-256: 03d1c22ad33a03e45b0cd48e8570424fd50ba72cf6790dc10fd52f2865484974
 SAS_PASS shapeless shrink PDC
 SAS_PASS mini native entity meta
 SAS_PASS shapeless grow
@@ -13,35 +11,52 @@ SAS_PASS normal stand auto arms
 SAS_PASS redstone comparator strength 0 (actual 0)
 SAS_PASS redstone comparator strength 1 (actual 1)
 SAS_PASS redstone pose at 1
+SAS_PASS all six final joint angles at 1
 SAS_PASS redstone comparator strength 2 (actual 2)
 SAS_PASS redstone pose at 2
+SAS_PASS all six final joint angles at 2
 SAS_PASS redstone comparator strength 3 (actual 3)
 SAS_PASS redstone pose at 3
+SAS_PASS all six final joint angles at 3
 SAS_PASS redstone comparator strength 4 (actual 4)
 SAS_PASS redstone pose at 4
+SAS_PASS all six final joint angles at 4
 SAS_PASS redstone comparator strength 5 (actual 5)
 SAS_PASS redstone pose at 5
+SAS_PASS all six final joint angles at 5
 SAS_PASS redstone comparator strength 6 (actual 6)
 SAS_PASS redstone pose at 6
+SAS_PASS all six final joint angles at 6
 SAS_PASS redstone comparator strength 7 (actual 7)
 SAS_PASS redstone pose at 7
+SAS_PASS all six final joint angles at 7
 SAS_PASS redstone comparator strength 8 (actual 8)
 SAS_PASS redstone pose at 8
+SAS_PASS all six final joint angles at 8
 SAS_PASS redstone comparator strength 9 (actual 9)
 SAS_PASS redstone pose at 9
+SAS_PASS all six final joint angles at 9
 SAS_PASS redstone comparator strength 10 (actual 10)
 SAS_PASS redstone pose at 10
+SAS_PASS all six final joint angles at 10
 SAS_PASS redstone comparator strength 11 (actual 11)
 SAS_PASS redstone pose at 11
+SAS_PASS all six final joint angles at 11
 SAS_PASS redstone comparator strength 12 (actual 12)
 SAS_PASS redstone pose at 12
+SAS_PASS all six final joint angles at 12
 SAS_PASS redstone comparator strength 13 (actual 13)
 SAS_PASS redstone pose at 13
+SAS_PASS all six final joint angles at 13
 SAS_PASS redstone comparator strength 14 (actual 14)
 SAS_PASS redstone pose at 14
+SAS_PASS all six final joint angles at 14
 SAS_PASS redstone comparator strength 15 (actual 15)
 SAS_PASS redstone pose at 15
+SAS_PASS all six final joint angles at 15
 SAS_PASS falling edge resets pose
+SAS_PASS falling edge final angles
+SAS_PASS observed intermediate pose frames before final angles
 SAS_PASS SERVER_READY
 SAS_PASS STEP 0
 SAS_PASS right hand actual packet equip/consume

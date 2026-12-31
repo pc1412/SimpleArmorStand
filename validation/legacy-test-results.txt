@@ -1,8 +1,7 @@
-SimpleArmorStand 1.0.1 — saved-world regression
-Paper 26.4.1 build 94 / Java 25 / local isolated server
-Tested JAR SHA-256: 03d1c22ad33a03e45b0cd48e8570424fd50ba72cf6790dc10fd52f2865484974
+PHASE 0
 LEGACY_PASS seed world before installation
 LEGACY_PASS original armless stand
+PHASE 1
 LEGACY_PASS plugin enabled on saved world
 LEGACY_PASS existing loaded stand unchanged
 LEGACY_PASS existing armed mini with v1.0.0 PDC and redstone unchanged
@@ -12,6 +11,7 @@ LEGACY_PASS existing loaded stand unchanged
 LEGACY_PASS existing armed mini with v1.0.0 PDC and redstone unchanged
 LEGACY_PASS existing distant chunk stand unchanged
 LEGACY_PASS new dispenser stand marked
+PHASE 2
 LEGACY_PASS existing loaded stand unchanged
 LEGACY_PASS existing armed mini with v1.0.0 PDC and redstone unchanged
 LEGACY_PASS existing distant chunk stand unchanged
@@ -20,4 +20,6 @@ LEGACY_PASS managed stand redstone resumes after restart
 LEGACY_PASS existing loaded stand unchanged
 LEGACY_PASS existing armed mini with v1.0.0 PDC and redstone unchanged
 LEGACY_PASS existing distant chunk stand unchanged
+LEGACY_PASS explicit pending managed transition resumes
+LEGACY_PASS unmanaged pending marker never adopted
 LEGACY_PASS ALL_LEGACY_TESTS

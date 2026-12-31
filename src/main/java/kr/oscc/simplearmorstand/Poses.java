@@ -1,47 +1,82 @@
 package kr.oscc.simplearmorstand;
 
+import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.EulerAngle;
 
-/** Original stationary pose presets, in degrees. Six body parts, each XYZ. */
+/** Independent Java-model presets. File values are degrees in Bukkit's local part axes. */
 final class Poses {
-    private Poses() {}
-    private record Pose(String name, double[][] angles) {}
-    private static Pose pose(String name, double[] head, double[] body,
-                             double[] leftArm, double[] rightArm, double[] leftLeg, double[] rightLeg) {
-        return new Pose(name, new double[][] {head, body, leftArm, rightArm, leftLeg, rightLeg});
+    static final int COUNT = 13;
+    private static final String[] PARTS = {"head","body","left-arm","right-arm","left-leg","right-leg"};
+    private final EulerAngle[][] presets;
+    private Poses(EulerAngle[][] presets) { this.presets = presets; }
+
+    static Poses load(JavaPlugin plugin) {
+        File file = new File(plugin.getDataFolder(), "poses.yml");
+        if (!file.exists()) plugin.saveResource("poses.yml", false);
+        YamlConfiguration defaults;
+        try (var reader = new InputStreamReader(Objects.requireNonNull(plugin.getResource("poses.yml")), StandardCharsets.UTF_8)) {
+            defaults = YamlConfiguration.loadConfiguration(reader);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not read bundled poses", e);
+        }
+        var custom = new YamlConfiguration();
+        try {
+            custom.load(file);
+        } catch (java.io.IOException | org.bukkit.configuration.InvalidConfigurationException e) {
+            plugin.getLogger().warning("Cannot read poses.yml; using bundled presets: " + e.getMessage());
+            custom = new YamlConfiguration();
+        }
+        EulerAngle[][] result = new EulerAngle[COUNT][];
+        for (int i = 0; i < COUNT; i++) {
+            EulerAngle[] fallback = read(defaults,i);
+            if (fallback == null) throw new IllegalStateException("Invalid bundled pose " + i);
+            EulerAngle[] selected = read(custom,i);
+            if (selected == null && custom.contains("poses."+i))
+                plugin.getLogger().warning("Invalid pose "+i+" in poses.yml; using bundled preset for that index.");
+            result[i] = selected == null ? fallback : selected;
+        }
+        return new Poses(result);
     }
-    private static double[] a(double x, double y, double z) { return new double[]{x,y,z}; }
-    private static double[] z() { return a(0,0,0); }
-    private static final Pose[] PRESETS = {
-        pose("Relaxed", z(), z(), a(-12,0,-9), a(-15,0,11), a(-2,0,-1), a(2,0,1)),
-        pose("Neutral", z(), z(), z(), z(), z(), z()),
-        pose("At attention", a(5,0,0), z(), a(8,0,-3), a(8,0,3), z(), z()),
-        pose("Guard", a(0,-12,0), a(0,-8,0), a(-65,-15,-18), a(-25,12,14), a(-12,0,-5), a(13,0,6)),
-        pose("Raised weapon", a(-8,10,0), a(0,8,0), a(-20,0,-16), a(-140,12,30), a(3,0,-7), a(-4,0,7)),
-        pose("Honor", a(10,0,0), z(), a(-44,20,-18), a(-44,-20,18), z(), z()),
-        pose("Welcome", a(-6,0,0), z(), a(-35,-10,-64), a(-35,10,64), a(0,0,-8), a(0,0,8)),
-        pose("Salute", a(-5,7,0), z(), a(4,0,-7), a(-112,-22,22), z(), z()),
-        pose("Lunge", a(5,-9,0), a(12,-10,0), a(-29,7,-28), a(-82,12,17), a(-25,0,-8), a(30,0,5)),
-        pose("Reaching", a(0,0,4), a(3,0,0), a(-86,0,-8), a(-92,0,8), a(-5,0,-2), a(5,0,2)),
-        pose("High step left", a(-7,8,-5), a(-8,0,0), a(-28,0,-45), a(10,0,34), a(-75,0,-6), a(8,0,4)),
-        pose("High step right", a(-7,-8,5), a(-8,0,0), a(10,0,-34), a(-28,0,45), a(8,0,-4), a(-75,0,6)),
-        pose("Victory", a(-10,0,0), a(-5,0,0), a(-150,0,-37), a(-150,0,37), a(0,0,-12), a(0,0,12))
-    };
-    static int count() { return PRESETS.length; }
-    static int fromPower(int power) { return Math.clamp(power - 1, 0, count()-1); }
-    static int next(int previous) { return Math.floorMod(previous + 1, count()); }
-    static String name(int index) { return PRESETS[index].name(); }
-    static void apply(ArmorStand stand, int index) {
-        double[][] p = PRESETS[index].angles();
-        stand.setHeadPose(angle(p[0]));
-        stand.setBodyPose(angle(p[1]));
-        stand.setLeftArmPose(angle(p[2]));
-        stand.setRightArmPose(angle(p[3]));
-        stand.setLeftLegPose(angle(p[4]));
-        stand.setRightLegPose(angle(p[5]));
+
+    /** Require all six finite triples, or fall back atomically for the entire preset. */
+    static EulerAngle[] read(YamlConfiguration config, int index) {
+        EulerAngle[] output = new EulerAngle[PARTS.length];
+        for (int i = 0; i < PARTS.length; i++) {
+            List<?> values = config.getList("poses."+index+"."+PARTS[i]);
+            if (values == null || values.size() != 3) return null;
+            double[] r = new double[3];
+            for (int j = 0; j < 3; j++) {
+                if (!(values.get(j) instanceof Number n)) return null;
+                double d = n.doubleValue();
+                if (!Double.isFinite(d) || Math.abs(d) > 360) return null;
+                r[j] = Math.toRadians(d);
+            }
+            output[i] = new EulerAngle(r[0],r[1],r[2]);
+        }
+        return output;
     }
-    private static EulerAngle angle(double[] degrees) {
-        return new EulerAngle(Math.toRadians(degrees[0]), Math.toRadians(degrees[1]), Math.toRadians(degrees[2]));
+
+    static int count() { return COUNT; }
+    static int fromPower(int power) { return Math.clamp(power - 1, 0, COUNT-1); }
+    static int next(int previous) { return Math.floorMod(previous + 1, COUNT); }
+    EulerAngle[] target(int index) { return presets[index].clone(); }
+    static EulerAngle[] capture(ArmorStand stand) {
+        return new EulerAngle[]{stand.getHeadPose(),stand.getBodyPose(),stand.getLeftArmPose(),
+            stand.getRightArmPose(),stand.getLeftLegPose(),stand.getRightLegPose()};
+    }
+    static void apply(ArmorStand stand, EulerAngle[] p) {
+        stand.setHeadPose(p[0]);
+        stand.setBodyPose(p[1]);
+        stand.setLeftArmPose(p[2]);
+        stand.setRightArmPose(p[3]);
+        stand.setLeftLegPose(p[4]);
+        stand.setRightLegPose(p[5]);
     }
 }

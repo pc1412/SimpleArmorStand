@@ -13,6 +13,7 @@ import org.bukkit.util.EulerAngle;
 public final class LegacyAudit extends JavaPlugin {
     private final NamespacedKey managed=new NamespacedKey("simplearmorstand","managed");
     private final NamespacedKey pose=new NamespacedKey("simplearmorstand","pose");
+    private final NamespacedKey pending=new NamespacedKey("simplearmorstand","pose_pending");
     private final NamespacedKey power=new NamespacedKey("simplearmorstand","last_power");
     private final EulerAngle custom=new EulerAngle(.25,.5,.75);
     private World world;
@@ -123,6 +124,15 @@ public final class LegacyAudit extends JavaPlugin {
                 Bukkit.getScheduler().runTaskLater(this,()->{
                     try {
                         target.setHeadPose(custom);
+                        // Simulate a saved transition just before its next tick. Only the
+                        // explicitly managed fixture should resume, never an unmanaged entity.
+                        var pendingStand=make("pending_managed",14,14,true,false);
+                        pendingStand.getPersistentDataContainer().set(managed,PersistentDataType.BYTE,(byte)1);
+                        pendingStand.getPersistentDataContainer().set(pose,PersistentDataType.INTEGER,1);
+                        pendingStand.getPersistentDataContainer().set(pending,PersistentDataType.BYTE,(byte)1);
+                        var unmanagedPending=make("pending_unmanaged",15,14,false,false);
+                        unmanagedPending.getPersistentDataContainer().set(pose,PersistentDataType.INTEGER,1);
+                        unmanagedPending.getPersistentDataContainer().set(pending,PersistentDataType.BYTE,(byte)1);
                         finish(2);
                     }catch(Throwable t){fail(t);}
                 },10);
@@ -138,6 +148,15 @@ public final class LegacyAudit extends JavaPlugin {
             try {
                 check(target.getPersistentDataContainer().getOrDefault(power,PersistentDataType.INTEGER,-1)==15,"managed stand redstone resumes after restart");
                 verifyExisting();
+                var resumed=find("pending_managed",14,14);
+                check(!resumed.getPersistentDataContainer().has(pending) &&
+                      Math.abs(resumed.getHeadPose().getX())<1e-5 &&
+                      Math.abs(resumed.getHeadPose().getY())<1e-5 &&
+                      Math.abs(resumed.getHeadPose().getZ())<1e-5,
+                      "explicit pending managed transition resumes");
+                var untouched=find("pending_unmanaged",15,14);
+                check(!untouched.hasArms() && poseMatches(untouched) && !untouched.getPersistentDataContainer().has(managed)
+                      && untouched.getPersistentDataContainer().has(pending),"unmanaged pending marker never adopted");
                 getLogger().info("LEGACY_PASS ALL_LEGACY_TESTS");
                 finish(3);
             }catch(Throwable t){fail(t);}

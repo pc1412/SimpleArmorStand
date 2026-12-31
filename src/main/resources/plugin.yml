@@ -1,5 +1,5 @@
 name: SimpleArmorStand
-version: 1.0.1
+version: 1.0.2
 main: kr.oscc.simplearmorstand.SimpleArmorStand
 api-version: '26.4.1'
 author: pc1412
