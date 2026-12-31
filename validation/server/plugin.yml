@@ -1,0 +1,8 @@
+name: SASAudit
+version: 1.0
+main: sas.audit.AuditPlugin
+api-version: '26.4.1'
+depend: [SimpleArmorStand]
+commands:
+  sascheck:
+    description: Isolated test harness command

@@ -1,0 +1,11 @@
+/target/
+/build/
+/.paper/
+/test-server/
+/.idea/
+*.iml
+*.class
+*.jar
+
+# Published, tested binary
+!/dist/SimpleArmorStand-1.0.0.jar

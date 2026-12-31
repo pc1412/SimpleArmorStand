@@ -1,0 +1,10 @@
+name: SimpleArmorStand
+version: 1.0.0
+main: kr.oscc.simplearmorstand.SimpleArmorStand
+api-version: '26.4.1'
+author: pc1412
+description: Arms, pose cycling, redstone poses, dual hands and reversible mini armor stands.
+permissions:
+  simplearmorstand.use:
+    description: Edit poses and hand items on eligible armor stands
+    default: true

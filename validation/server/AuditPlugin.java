@@ -1,0 +1,238 @@
+package sas.audit;
+
+import com.destroystokyo.paper.inventory.meta.ArmorStandMeta;
+import java.util.Arrays;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.Barrel;
+import org.bukkit.block.Dispenser;
+import org.bukkit.block.data.Directional;
+import org.bukkit.command.*;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.player.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.inventory.*;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class AuditPlugin extends JavaPlugin implements Listener {
+    private World world;
+    private ArmorStand target, miniStand;
+    private ItemStack mini;
+    private Player player;
+    private boolean deny, denied, cancelPlacement;
+    private int expectedStage;
+    private final NamespacedKey poseKey = new NamespacedKey("simplearmorstand","pose");
+    private final NamespacedKey powerKey = new NamespacedKey("simplearmorstand","last_power");
+    private final NamespacedKey miniKey = new NamespacedKey("simplearmorstand","mini");
+    private int dropTests;
+    @Override public void onEnable() {
+        Bukkit.getPluginManager().registerEvents(this,this);
+        getCommand("sascheck").setExecutor(this::command);
+        Bukkit.getScheduler().runTaskLater(this,this::prepare,5);
+    }
+    void pass(String msg) { getLogger().info("SAS_PASS "+msg); }
+    void verify(boolean condition,String msg) {
+        if (!condition) throw new AssertionError(msg);
+        pass(msg);
+    }
+    void fail(Throwable e) {
+        getLogger().severe("SAS_FAIL "+e);
+        e.printStackTrace();
+        Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,5);
+    }
+    void prepare() {
+        try {
+            world=Bukkit.getWorlds().getFirst();
+            world.setChunkForceLoaded(0,0,true);
+            for (int x=4;x<=14;x++) for (int z=4;z<=14;z++) {
+                world.getBlockAt(x,99,z).setType(Material.STONE,false);
+                for (int y=100;y<=103;y++) world.getBlockAt(x,y,z).setType(Material.AIR,false);
+            }
+            world.setSpawnLocation(10,100,11);
+            for (var e:world.getNearbyEntities(new Location(world,9,101,9),8,5,8))
+                if (e instanceof ArmorStand || e instanceof Item) e.remove();
+            var matrix = new ItemStack[9];
+            Arrays.fill(matrix,ItemStack.empty());
+            matrix[0]=ItemStack.of(Material.ARMOR_STAND); matrix[1]=ItemStack.of(Material.WARPED_FUNGUS);
+            var result=Bukkit.craftItemResult(matrix,world);
+            mini=result.getResult();
+            verify(mini.getType()==Material.ARMOR_STAND && mini.getPersistentDataContainer().has(miniKey,PersistentDataType.BYTE),
+                    "shapeless shrink PDC");
+            var meta=(ArmorStandMeta) mini.getItemMeta();
+            verify(meta.isSmall() && meta.shouldShowArms(),"mini native entity meta");
+            matrix[0]=mini.clone(); matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
+            var grown=Bukkit.craftItemResult(matrix,world).getResult();
+            verify(grown.isSimilar(ItemStack.of(Material.ARMOR_STAND)),"shapeless grow");
+            matrix[1]=ItemStack.of(Material.WARPED_FUNGUS);
+            verify(Bukkit.getCraftingRecipe(matrix,world)==null,"mini cannot shrink again");
+            matrix[0]=ItemStack.of(Material.ARMOR_STAND); matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
+            verify(Bukkit.getCraftingRecipe(matrix,world)==null,"normal cannot grow");
+            target=world.spawn(new Location(world,10.5,100,8.5,0,0),ArmorStand.class);
+            
+            ArmorStand marker=world.spawn(new Location(world,5.5,100,5.5),ArmorStand.class,s->{s.setMarker(true);s.setVisible(false);});
+            verify(!marker.hasArms(),"marker/invisible untouched");
+            marker.remove();
+            ArmorStand invul=world.spawn(new Location(world,5.5,100,5.5),ArmorStand.class,s->s.setInvulnerable(true));
+            verify(!invul.hasArms(),"invulnerable untouched");
+            invul.remove();
+            // Test an actual analogue comparator feeding the target (no fabricated power).
+            Block barrel=world.getBlockAt(8,100,8);
+            barrel.setType(Material.BARREL);
+            Block comp=world.getBlockAt(9,100,8);
+            comp.setType(Material.COMPARATOR);
+            Directional data=(Directional)comp.getBlockData();
+            data.setFacing(BlockFace.WEST);
+            comp.setBlockData(data,true);
+            checkStrength(0,barrel);
+        } catch(Throwable e){fail(e);}
+    }
+    void checkStrength(int strength,Block barrel) {
+        try {
+            // Comparator formula: empty=0, otherwise floor(1+14*fullness).
+            var inv=((Barrel)barrel.getState()).getInventory();
+            inv.clear();
+            int total=strength==0?0:strength==15?27*64:(int)Math.floor((strength-1)*27*64/14.0)+1;
+            for(int slot=0;total>0;slot++){
+                int n=Math.min(total,64);
+                inv.setItem(slot,ItemStack.of(Material.STONE,n));
+                total-=n;
+            }
+            Bukkit.getScheduler().runTaskLater(this,()->{
+                try{
+                    if(strength==0) verify(target.hasArms()&&!target.isSmall(),"normal stand auto arms");
+                    int seen=target.getPersistentDataContainer().getOrDefault(powerKey,PersistentDataType.INTEGER,-99);
+                    verify(seen==strength,"redstone comparator strength "+strength+" (actual "+seen+")");
+                    if(strength>0)
+                        verify(pose(target)==Math.min(12,Math.max(0,strength-1)),"redstone pose at "+strength);
+                    if(strength<15) checkStrength(strength+1,barrel);
+                    else {
+                        inv.clear();
+                        Bukkit.getScheduler().runTaskLater(this,()->{
+                            try{
+                                verify(pose(target)==0 && target.getPersistentDataContainer().get(powerKey,PersistentDataType.INTEGER)==0,"falling edge resets pose");
+                                world.getBlockAt(9,100,8).setType(Material.AIR);
+                                barrel.setType(Material.AIR);
+                                pass("SERVER_READY");
+                            }catch(Throwable e){fail(e);}
+                        },10);
+                    }
+                }catch(Throwable e){fail(e);}
+            },10);
+        } catch(Throwable e){fail(e);}
+    }
+    int pose(ArmorStand stand) { return stand.getPersistentDataContainer().getOrDefault(poseKey,PersistentDataType.INTEGER,-1); }
+    void held(Material m,int n){player.getInventory().setItemInMainHand(ItemStack.of(m,n));}
+    void empty(){player.getInventory().setItemInMainHand(ItemStack.empty());}
+    boolean is(ArmorStand stand,EquipmentSlot slot,Material m,int n){
+        var item=stand.getItem(slot);
+        return item.getType()==m && item.getAmount()==n;
+    }
+    boolean command(CommandSender who,Command cmd,String label,String[] args){
+        if(!(who instanceof Player p)|| !p.getName().equals("SASTest")) return false;
+        try {
+            if(args.length!=1) throw new AssertionError("bad test command");
+            int stage=Integer.parseInt(args[0]);
+            if(stage!=expectedStage) throw new AssertionError("expected stage "+expectedStage+" got "+stage);
+            switch(stage) {
+                case 0 -> {
+                    player=p;
+                    p.setGameMode(GameMode.SURVIVAL);p.getInventory().clear();
+                    p.teleport(new Location(world,10.5,100,11.2,180,0));
+                    held(Material.IRON_SWORD,1);
+                }
+                case 1 -> {
+                    verify(is(target,EquipmentSlot.HAND,Material.IRON_SWORD,1)&&p.getInventory().getItemInMainHand().isEmpty(),"right hand actual packet equip/consume");
+                    held(Material.TORCH,32);
+                }
+                case 2 -> {
+                    verify(is(target,EquipmentSlot.OFF_HAND,Material.TORCH,1)&&p.getInventory().getItemInMainHand().getAmount()==31,"left hand actual packet single from stack");
+                    verify(is(target,EquipmentSlot.HAND,Material.IRON_SWORD,1),"right hand independent");
+                    empty();
+                }
+                case 3 -> {
+                    verify(target.getItem(EquipmentSlot.OFF_HAND).isEmpty()&&p.getInventory().getItemInMainHand().getType()==Material.TORCH,"retrieve left hand");
+                    held(Material.IRON_PICKAXE,1);
+                }
+                case 4 -> {
+                    verify(is(target,EquipmentSlot.HAND,Material.IRON_PICKAXE,1)&&p.getInventory().getItemInMainHand().getType()==Material.IRON_SWORD,"atomic swap right hand");
+                    held(Material.TORCH,5);
+                }
+                case 5 -> {
+                    verify(is(target,EquipmentSlot.HAND,Material.IRON_PICKAXE,1)&&p.getInventory().getItemInMainHand().getAmount()==5,"occupied slot rejects stacked replacement");
+                    empty();
+                }
+                case 6 -> {
+                    verify(pose(target)==1,"sneak pose advances once with duplicate offhand packet");
+                }
+                case 7 -> {
+                    verify(pose(target)==0,"all 13 poses cycle");
+                    deny=true;
+                    held(Material.DIAMOND,1);
+                }
+                case 8 -> {
+                    verify(denied&&target.getItem(EquipmentSlot.OFF_HAND).isEmpty()&&p.getInventory().getItemInMainHand().getType()==Material.DIAMOND,"manipulation protection cancellation");
+                    deny=false;
+                    target.addEquipmentLock(EquipmentSlot.OFF_HAND,ArmorStand.LockType.ADDING_OR_CHANGING);
+                }
+                case 9 -> {
+                    verify(target.getItem(EquipmentSlot.OFF_HAND).isEmpty()&&p.getInventory().getItemInMainHand().getType()==Material.DIAMOND,"equipment lock honored");
+                    target.removeEquipmentLock(EquipmentSlot.OFF_HAND,ArmorStand.LockType.ADDING_OR_CHANGING);
+                    target.remove();
+                    p.getInventory().setItemInMainHand(mini.clone());
+                    cancelPlacement=true;
+                }
+                case 10 -> {
+                    verify(world.getNearbyEntities(new Location(world,10.5,100,8.5),1,2,1).stream().noneMatch(e->e instanceof ArmorStand)
+                           && p.getInventory().getItemInMainHand().isSimilar(mini),"placement protection cancellation keeps mini item");
+                    cancelPlacement=false;
+                }
+                case 11 -> {
+                    miniStand=world.getNearbyEntities(new Location(world,10.5,100,8.5),1,2,1).stream()
+                        .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
+                    verify(miniStand.isSmall()&&miniStand.hasArms()&&p.getInventory().getItemInMainHand().isEmpty(),"native mini placement by non-op player");
+                    // Preserve equipment which happens to also be an armour stand item.
+                    miniStand.setItem(EquipmentSlot.HAND,ItemStack.of(Material.ARMOR_STAND));
+                }
+                case 12 -> {
+                    verify(!miniStand.isValid()&&dropTests==1,"mini recovery native break, separate equipment drop");
+                    Block disp=world.getBlockAt(7,100,7);
+                    disp.setType(Material.DISPENSER);
+                    Directional d=(Directional)disp.getBlockData(); d.setFacing(BlockFace.EAST);disp.setBlockData(d,true);
+                    ((Dispenser)disp.getState()).getInventory().setItem(0,mini.clone());
+                    world.getBlockAt(7,100,6).setType(Material.REDSTONE_BLOCK);
+                    Bukkit.getScheduler().runTaskLater(this,()->{
+                        try {
+                            var spawned=world.getNearbyEntities(new Location(world,8.5,100,7.5),0.8,1,0.8).stream()
+                                .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
+                            verify(spawned.isSmall()&&spawned.hasArms(),"mini dispenser placement");
+                            verify(((Dispenser)disp.getState()).getInventory().getItem(0)==null,"dispenser consumes exactly one");
+                            pass("ALL_REAL_SERVER_TESTS");
+                            Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,10);
+                        }catch(Throwable e){fail(e);}
+                    },20);
+                }
+                default -> throw new AssertionError("unknown stage");
+            }
+            expectedStage++;
+            pass("STEP "+stage);
+        }catch(Throwable e){fail(e);}
+        return true;
+    }
+    @EventHandler(priority=EventPriority.LOW)
+    public void guard(PlayerArmorStandManipulateEvent e){if(deny&&e.getPlayer().equals(player)){denied=true;e.setCancelled(true);}}
+    @EventHandler(priority=EventPriority.LOW)
+    public void guardPlace(EntityPlaceEvent e){if(cancelPlacement&&e.getPlayer()!=null&&e.getPlayer().equals(player))e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void death(EntityDeathEvent e){
+        if(e.getEntity()!=miniStand)return;
+        try {
+            long minis=e.getDrops().stream().filter(i->i.getPersistentDataContainer().has(miniKey,PersistentDataType.BYTE)).count();
+            long normal=e.getDrops().stream().filter(i->i.isSimilar(ItemStack.of(Material.ARMOR_STAND))).count();
+            verify(minis==1&&normal==1,"drop list one mini plus one ordinary held item; no duplicates");
+            dropTests++;
+        }catch(Throwable t){fail(t);}
+    }
+}

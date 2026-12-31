@@ -1,0 +1,8 @@
+# Skip deliberately invulnerable stands (invisible and marker stands always skipped).
+ignore-invulnerable: true
+manual-poses: true
+dual-hands: true
+redstone:
+  enabled: true
+  # 1 tick = 50 ms at 20 TPS. Increase for unusually large armor-stand builds.
+  check-interval-ticks: 1
