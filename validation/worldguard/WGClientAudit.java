@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 
 public final class WGClientAudit implements ClientModInitializer {
-    int ticks, joined, stage=-1, elapsed;
+    int ticks, joined, stage=-1, elapsed, sequence;
     boolean connected;
     public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(this::tick);}
     void command(Minecraft c,int n){c.getConnection().sendCommand("wgcheck "+n);System.out.println("WG_CLIENT_COMMAND "+n);}
@@ -37,9 +37,13 @@ public final class WGClientAudit implements ClientModInitializer {
             joined++;
             if(stage==-1&&joined>30){command(c,0);stage=0;elapsed=0;return;}
             elapsed++;
-            if(stage>=0&&stage<10){
+            if(stage>=0&&stage<14){
                 // Allow the region query cache to expire after each region update.
-                if(elapsed==50)click(c,stage==7||stage==8);
+                if(elapsed==50){
+                    if(stage==10||stage==11)c.getConnection().send(new net.minecraft.network.protocol.game.ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(new Vec3(10.5,100,8.5),net.minecraft.core.Direction.UP,new net.minecraft.core.BlockPos(10,99,8),false),++sequence));
+                    else click(c,stage==7||stage==8);
+                }
                 if(elapsed>=78){command(c,stage+1);stage++;elapsed=0;}
             }
         }catch(Throwable t){t.printStackTrace();System.out.println("WG_CLIENT_FAIL");c.stop();}

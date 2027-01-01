@@ -1,0 +1,42 @@
+POSE_PASS preset 0 complete
+POSE_PASS preset 1 complete
+POSE_PASS preset 2 complete
+POSE_PASS preset 3 complete
+POSE_PASS preset 4 complete
+POSE_PASS preset 5 complete
+POSE_PASS preset 6 complete
+POSE_PASS preset 7 complete
+POSE_PASS preset 8 complete
+POSE_PASS preset 9 complete
+POSE_PASS preset 10 complete
+POSE_PASS preset 11 complete
+POSE_PASS preset 12 complete
+POSE_PASS power 0
+POSE_PASS power 1
+POSE_PASS power 2
+POSE_PASS power 3
+POSE_PASS power 4
+POSE_PASS power 5
+POSE_PASS power 6
+POSE_PASS power 7
+POSE_PASS power 8
+POSE_PASS power 9
+POSE_PASS power 10
+POSE_PASS power 11
+POSE_PASS power 12
+POSE_PASS power 13
+POSE_PASS power 14
+POSE_PASS power 15
+POSE_PASS cyclic wrap
+POSE_PASS wrap +179 to -179 shortest path
+POSE_PASS reverse wrap shortest path
+POSE_PASS exact endpoints
+POSE_PASS all three axes interpolated
+POSE_PASS non-finite rejected
+POSE_PASS out of range rejected
+POSE_PASS non-numeric rejected
+POSE_PASS custom degrees accepted
+POSE_PASS per-pose radians accepted
+POSE_PASS invalid unit rejected
+POSE_PASS global radians accepted
+POSE_PASS out of range radians rejected

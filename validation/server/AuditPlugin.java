@@ -21,13 +21,14 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class AuditPlugin extends JavaPlugin implements Listener {
     private World world;
-    private ArmorStand target, miniStand;
-    private ItemStack mini;
+    private ArmorStand target, miniStand, jumboStand;
+    private ItemStack mini, jumbo;
     private Player player;
     private boolean deny, denied, cancelPlacement;
     private int expectedStage;
     private final NamespacedKey poseKey = new NamespacedKey("simplearmorstand","pose");
     private final NamespacedKey powerKey = new NamespacedKey("simplearmorstand","last_power");
+    private final NamespacedKey jumboKey = new NamespacedKey("simplearmorstand","jumbo");
     private final NamespacedKey miniKey = new NamespacedKey("simplearmorstand","mini");
     private final NamespacedKey managedKey = new NamespacedKey("simplearmorstand","managed");
     private int dropTests;
@@ -93,13 +94,20 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                     "shapeless shrink PDC");
             var meta=(ArmorStandMeta) mini.getItemMeta();
             verify(meta.isSmall() && meta.shouldShowArms(),"mini native entity meta");
-            matrix[0]=mini.clone(); matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
+            matrix[0]=mini.clone(); matrix[1]=ItemStack.of(Material.RED_MUSHROOM);
             var grown=Bukkit.craftItemResult(matrix,world).getResult();
             verify(grown.isSimilar(ItemStack.of(Material.ARMOR_STAND)),"shapeless grow");
             matrix[1]=ItemStack.of(Material.WARPED_FUNGUS);
             verify(Bukkit.getCraftingRecipe(matrix,world)==null,"mini cannot shrink again");
             matrix[0]=ItemStack.of(Material.ARMOR_STAND); matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
-            verify(Bukkit.getCraftingRecipe(matrix,world)==null,"normal cannot grow");
+            jumbo=Bukkit.craftItemResult(matrix,world).getResult();
+            verify(jumbo.getType()==Material.ARMOR_STAND && jumbo.getPersistentDataContainer().has(jumboKey,PersistentDataType.BYTE),"normal + crimson produces jumbo");
+            matrix[0]=jumbo.clone(); matrix[1]=ItemStack.of(Material.RED_MUSHROOM);
+            verify(Bukkit.craftItemResult(matrix,world).getResult().isSimilar(ItemStack.of(Material.ARMOR_STAND)),"jumbo + red mushroom restores normal");
+            matrix[1]=ItemStack.of(Material.WARPED_FUNGUS);
+            verify(Bukkit.getCraftingRecipe(matrix,world)==null,"jumbo cannot directly shrink to mini");
+            matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
+            verify(Bukkit.getCraftingRecipe(matrix,world)==null,"jumbo cannot grow again");
             // A plugin-spawned stand must never be adopted; use native dispenser placement for target.
             ArmorStand unmanaged=world.spawn(new Location(world,5.5,100,5.5),ArmorStand.class);
             verify(!unmanaged.hasArms() && !managed(unmanaged),"plugin spawn remains unmanaged");
@@ -175,6 +183,11 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                 }catch(Throwable e){fail(e);}
             },10);
         } catch(Throwable e){fail(e);}
+    }
+    ArmorStand findJumbo(){
+        return world.getNearbyEntities(new Location(world,11,100,9),1.1,4,1.1).stream()
+            .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast)
+            .filter(a->a.getPersistentDataContainer().has(jumboKey,PersistentDataType.BYTE)).findFirst().orElse(null);
     }
     int pose(ArmorStand stand) { return stand.getPersistentDataContainer().getOrDefault(poseKey,PersistentDataType.INTEGER,-1); }
     void held(Material m,int n){player.getInventory().setItemInMainHand(ItemStack.of(m,n));}
@@ -271,6 +284,48 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
                     var placed=world.getNearbyEntities(new Location(world,12.5,100,8.5),.8,1,.8).stream()
                         .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
                     verify(managed(placed)&&placed.hasArms()&&!placed.isSmall()&&p.getInventory().getItemInMainHand().isEmpty(),"ordinary native player placement managed");
+                    placed.remove();
+                    // Prevent the previously placed mini dispenser test fixture obstructing jumbo.
+                    world.getNearbyEntities(new Location(world,8.5,100,7.5),.8,1,.8).stream()
+                        .filter(ArmorStand.class::isInstance).forEach(Entity::remove);
+                    p.getInventory().setItemInMainHand(jumbo.clone());
+                    world.getBlockAt(11,103,9).setType(Material.STONE);
+                }
+                case 14 -> {
+                    verify(p.getInventory().getItemInMainHand().isSimilar(jumbo)&&findJumbo()==null,"jumbo obstructed opposite corner preserves item");
+                    world.getBlockAt(11,103,9).setType(Material.AIR);
+                }
+                case 15 -> {
+                    jumboStand=findJumbo();
+                    verify(jumboStand!=null&&managed(jumboStand)&&jumboStand.hasArms()&&!jumboStand.isSmall()
+                        && Math.abs(jumboStand.getAttribute(org.bukkit.attribute.Attribute.SCALE).getValue()-2)<.00001
+                        && Math.abs(jumboStand.getHeight()-3.95)<.05 
+                        && Math.abs(jumboStand.getLocation().getX()-11)<.01 && Math.abs(jumboStand.getLocation().getZ()-9)<.01
+                        && p.getInventory().getItemInMainHand().isEmpty(),"jumbo native placement correct scale center and item consumption");
+                    held(Material.IRON_SWORD,1);
+                }
+                case 16 -> {
+                    verify(is(jumboStand,EquipmentSlot.HAND,Material.IRON_SWORD,1)&&p.getInventory().getItemInMainHand().isEmpty(),"jumbo right hand");
+                    held(Material.TORCH,5);
+                }
+                case 17 -> {
+                    verify(is(jumboStand,EquipmentSlot.OFF_HAND,Material.TORCH,1)&&is(jumboStand,EquipmentSlot.HAND,Material.IRON_SWORD,1)
+                        && p.getInventory().getItemInMainHand().getAmount()==4,"jumbo independent left hand");
+                    empty();
+                }
+                case 18 -> {
+                    verify(pose(jumboStand)==1 && matches(jumboStand,1),"jumbo manual sneak pose");
+                    world.getBlockAt(11,99,9).setType(Material.REDSTONE_BLOCK);
+                }
+                case 19 -> {
+                    verify(jumboStand.getPersistentDataContainer().get(powerKey,PersistentDataType.INTEGER)==15 && pose(jumboStand)==12 && matches(jumboStand,12),"jumbo power from opposite footprint corner");
+                    world.getBlockAt(11,99,9).setType(Material.STONE);
+                }
+                case 20 -> {
+                    verify(jumboStand.getPersistentDataContainer().get(powerKey,PersistentDataType.INTEGER)==0 && pose(jumboStand)==0 && matches(jumboStand,0),"jumbo falling edge");
+                }
+                case 21 -> {
+                    verify(!jumboStand.isValid()&&dropTests==2,"jumbo survival break recovered body and hands");
                     pass("ALL_REAL_SERVER_TESTS");
                     Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,10);
                 }
@@ -287,6 +342,16 @@ public final class AuditPlugin extends JavaPlugin implements Listener {
     public void guardPlace(EntityPlaceEvent e){if(cancelPlacement&&e.getPlayer()!=null&&e.getPlayer().equals(player))e.setCancelled(true);}
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void death(EntityDeathEvent e){
+        if(e.getEntity()==jumboStand){
+            try{
+                long bodies=e.getDrops().stream().filter(i->i.isSimilar(jumbo)).count();
+                long sword=e.getDrops().stream().filter(i->i.getType()==Material.IRON_SWORD).count();
+                long torch=e.getDrops().stream().filter(i->i.getType()==Material.TORCH).count();
+                verify(bodies==1 && sword==1 && torch==1 && e.getDrops().size()==3,"jumbo exact body/hand drop list");
+                dropTests++;
+            }catch(Throwable t){fail(t);}
+            return;
+        }
         if(e.getEntity()!=miniStand)return;
         try {
             long minis=e.getDrops().stream().filter(i->i.getPersistentDataContainer().has(miniKey,PersistentDataType.BYTE)).count();

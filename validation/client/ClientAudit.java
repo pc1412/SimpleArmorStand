@@ -80,7 +80,25 @@ public final class ClientAudit implements ClientModInitializer {
             if(stage==12&&elapsed==45)c.getConnection().send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
                 new BlockHitResult(new Vec3(12.5,100,8.5),Direction.UP,new BlockPos(12,99,8),false),++sequence));
             if(stage==12&&elapsed==65){command(c,13);stage++;elapsed=0;}
-            if(stage==13&&elapsed>=80){System.out.println("SAS_CLIENT_DONE");c.stop();}
+            if(stage>=13&&stage<=20){
+                if(elapsed==16){
+                    switch(stage){
+                        case 13,14 -> place(c);
+                        case 15 -> click(c,-.28,false,false);
+                        case 16 -> click(c,.28,false,false);
+                        case 17 -> click(c,0,true,true);
+                        case 20 -> {
+                            ArmorStand a=stand(c);if(a==null)throw new AssertionError("no jumbo to attack");
+                            c.getConnection().send(new ServerboundAttackPacket(a.getId()));
+                        }
+                    }
+                }
+                if(stage==20&&elapsed==19){
+                    ArmorStand a=stand(c);if(a!=null)c.getConnection().send(new ServerboundAttackPacket(a.getId()));
+                }
+                if(elapsed==48){command(c,stage+1);stage++;elapsed=0;}
+            }
+            if(stage==21&&elapsed>=80){System.out.println("SAS_CLIENT_DONE");c.stop();}
         }catch(Throwable e){e.printStackTrace();System.out.println("SAS_CLIENT_FAIL");c.stop();}
     }
 }

@@ -1,0 +1,34 @@
+JUMBO_PASS native jumbo persists size marker placement and previously selected pose after restart
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS foot corner 10,8
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS foot corner 10,9
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS foot corner 11,8
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS foot corner 11,9
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS jumbo signal 1 precise pose (actual 1)
+JUMBO_PASS jumbo signal 2 precise pose (actual 2)
+JUMBO_PASS jumbo signal 3 precise pose (actual 3)
+JUMBO_PASS jumbo signal 4 precise pose (actual 4)
+JUMBO_PASS jumbo signal 5 precise pose (actual 5)
+JUMBO_PASS jumbo signal 6 precise pose (actual 6)
+JUMBO_PASS jumbo signal 7 precise pose (actual 7)
+JUMBO_PASS jumbo signal 8 precise pose (actual 8)
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS jumbo signal 8 precise pose (actual 8)
+JUMBO_PASS strongest signal wins across two inputs
+JUMBO_PASS jumbo signal 9 precise pose (actual 9)
+JUMBO_PASS jumbo signal 10 precise pose (actual 10)
+JUMBO_PASS jumbo signal 11 precise pose (actual 11)
+JUMBO_PASS jumbo signal 12 precise pose (actual 12)
+JUMBO_PASS jumbo signal 13 precise pose (actual 13)
+JUMBO_PASS jumbo signal 14 precise pose (actual 14)
+JUMBO_PASS jumbo signal 15 precise pose (actual 15)
+JUMBO_PASS jumbo signal 0 precise pose (actual 0)
+JUMBO_PASS ALL_JUMBO_RESTART_TESTS

@@ -1,9 +1,9 @@
 package kr.oscc.simplearmorstand;
 
-import org.bukkit.entity.ArmorStand;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 @FunctionalInterface
 interface RegionAccess {
-    boolean permits(Player player, ArmorStand target);
+    boolean permits(Player player, Location target);
 }

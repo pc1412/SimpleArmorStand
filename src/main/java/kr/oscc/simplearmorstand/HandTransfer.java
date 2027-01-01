@@ -13,10 +13,10 @@ final class HandTransfer {
     static boolean empty(ItemStack stack) { return stack == null || stack.isEmpty(); }
     static ItemStack copy(ItemStack stack) { return empty(stack) ? ItemStack.empty() : stack.clone(); }
     /** A player's click vector is world-axis relative to the entity origin. */
-    static EquipmentSlot side(Vector relative, float yaw, boolean small) {
+    static EquipmentSlot side(Vector relative, float yaw, double width) {
         double theta = Math.toRadians(yaw);
         double lateral = relative.getX()*Math.cos(theta) + relative.getZ()*Math.sin(theta);
-        double threshold = small ? 0.025 : 0.05;
+        double threshold = 0.1 * width;
         if (lateral < -threshold) return EquipmentSlot.HAND; // entity's right
         if (lateral > threshold) return EquipmentSlot.OFF_HAND;
         return null;

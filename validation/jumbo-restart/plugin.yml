@@ -1,0 +1,5 @@
+name: SASJumboRestartAudit
+version: 1.0
+main: sas.jumbo.JumboRestartAudit
+api-version: '26.4.1'
+depend: [SimpleArmorStand]

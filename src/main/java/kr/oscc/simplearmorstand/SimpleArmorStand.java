@@ -48,11 +48,12 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         int lastPower;
         Tracked(ArmorStand stand, int lastPower) { this.stand = stand; this.lastPower = lastPower; }
     }
-    private NamespacedKey poseKey, powerKey, managedKey, pendingKey;
+    private NamespacedKey poseKey, powerKey, managedKey, pendingKey, jumboKey;
     private Poses poses;
     private int transitionTicks;
     private final Map<UUID, PoseTransition> transitions = new HashMap<>();
     private MiniItems items;
+    private JumboPlacement jumboPlacement;
     private RedstoneReader redstone;
     private BukkitTask task, transitionTask;
     private boolean ignoreInvulnerable, redstoneEnabled, dualHands, manualPoses;
@@ -81,6 +82,8 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         poseKey = new NamespacedKey(this, "pose");
         powerKey = new NamespacedKey(this, "last_power");
         pendingKey = new NamespacedKey(this, "pose_pending");
+        jumboKey = new NamespacedKey(this, "jumbo");
+        jumboPlacement = new JumboPlacement(getLogger());
         poses = Poses.load(this);
         transitionTicks = Math.clamp(getConfig().getInt("pose-transition-ticks", 2), 0, 20);
         items = new MiniItems(this);
@@ -93,7 +96,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         // All entity operations remain on the primary Paper thread. Nothing is forced loaded.
         if (redstoneEnabled) task = Bukkit.getScheduler().runTaskTimer(this,this::checkPower,1,interval);
         transitionTask = Bukkit.getScheduler().runTaskTimer(this,this::tickTransitions,1,1);
-        getLogger().info("Enabled: newly placed stands only; 13 poses, reversible mini stands, independent hands, redstone=" + redstoneEnabled);
+        getLogger().info("Enabled: newly placed stands only; 13 poses, reversible mini and jumbo stands, independent hands, redstone=" + redstoneEnabled);
     }
 
     @Override public void onDisable() {
@@ -121,6 +124,27 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         return managed(stand) && eligible(stand);
     }
 
+    private boolean jumbo(ArmorStand stand) {
+        return stand.getPersistentDataContainer().getOrDefault(jumboKey,PersistentDataType.BYTE,(byte)0) == (byte)1;
+    }
+
+    private int readPower(ArmorStand stand) {
+        if (!jumbo(stand)) return redstone.power(stand.getLocation());
+        int max = 0;
+        boolean missing = false;
+        for (Location foot : JumboPlacement.feet(stand.getLocation())) {
+            int value = redstone.power(foot);
+            if (value < 0) missing = true;
+            else max = Math.max(max,value);
+        }
+        return missing && max < 15 ? -1 : max;
+    }
+
+    private boolean regionPermits(Player p, ArmorStand stand) {
+        return jumbo(stand) ? JumboPlacement.permitted(p,stand.getLocation(),regionAccess)
+            : regionAccess.permits(p,stand.getLocation());
+    }
+
     private void activateNew(ArmorStand stand, boolean mini) {
         if (!eligible(stand)) return;
         stand.setArms(true);
@@ -143,6 +167,30 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         }
     }
 
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void onJumboPlace(EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof ArmorStand stand) || stand.isValid()) return;
+        Player player = event.getPlayer();
+        if (player == null || event.getHand() == null) return;
+        ItemStack held = player.getInventory().getItem(event.getHand());
+        if (!items.isJumbo(held)) return;
+        String error = eligible(stand) ? jumboPlacement.prepare(stand,player,regionAccess) : "Invalid Jumbo Armor Stand.";
+        if (error != null) {
+            event.setCancelled(true);
+            player.sendMessage(net.kyori.adventure.text.Component.text(error,net.kyori.adventure.text.format.NamedTextColor.RED));
+            return;
+        }
+        activateNew(stand,false);
+        stand.getPersistentDataContainer().set(jumboKey,PersistentDataType.BYTE,(byte)1);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void onJumboDispense(BlockDispenseEvent event) {
+        // No player is available for the expanded WorldGuard footprint check.
+        if (event.getBlock().getType() == Material.DISPENSER && items.isJumbo(event.getItem()))
+            event.setCancelled(true);
+    }
+
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onPlace(EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ArmorStand stand) || stand.isValid() || !eligible(stand)) return;
@@ -150,6 +198,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         if (player == null || event.getHand() == null) return;
         ItemStack held = player.getInventory().getItem(event.getHand());
         if (held == null || held.getType() != Material.ARMOR_STAND) return;
+        if (items.isJumbo(held)) return;
         activateNew(stand,items.isMini(held));
         // Native placement owns collision, cancellation, item consumption and actual addition.
     }
@@ -207,7 +256,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             ArmorStand stand = t.stand;
             if (!stand.isValid() || stand.isDead()) { iterator.remove(); continue; }
             if (!active(stand)) { iterator.remove(); continue; }
-            int power = redstone.power(stand.getLocation());
+            int power = readPower(stand);
             if (power < 0 || power == t.lastPower) continue;
             // Unpowered existing/manual stands retain their poses on initial load.
             // A real falling edge deliberately returns to the default pose.
@@ -273,7 +322,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
      */
     private boolean permitted(Player p, ArmorStand stand, EquipmentSlot slot, EquipmentSlot hand,
                               ItemStack held, ItemStack old) {
-        if (!regionAccess.permits(p,stand)) {
+        if (!regionPermits(p,stand)) {
             p.sendMessage(net.kyori.adventure.text.Component.text("You cannot edit this armor stand here.",
                 net.kyori.adventure.text.format.NamedTextColor.RED));
             return false;
@@ -282,7 +331,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             HandTransfer.copy(old),slot,hand);
         Bukkit.getPluginManager().callEvent(guard);
         return !guard.isCancelled() && stand.isValid() && !stand.isDead() && active(stand)
-            && regionAccess.permits(p,stand)
+            && regionPermits(p,stand)
             && HandTransfer.copy(p.getInventory().getItem(hand)).equals(HandTransfer.copy(held))
             && HandTransfer.copy(stand.getItem(slot)).equals(HandTransfer.copy(old));
     }
@@ -307,7 +356,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             if (!permitted(p,stand,EquipmentSlot.HAND,hand,held,HandTransfer.copy(stand.getItem(EquipmentSlot.HAND)))) return;
             Tracked t = stands.get(stand.getUniqueId());
             if (redstoneEnabled) {
-                int power = redstone.power(stand.getLocation());
+                int power = readPower(stand);
                 // Active redstone has precedence over manual cycling.
                 if (power > 0 || (power < 0 && t != null && t.lastPower > 0)) return;
             }
@@ -317,7 +366,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
         }
         if (!dualHands || held.getType() == Material.NAME_TAG || HandTransfer.armorItem(held)) return;
         var click = event.getClickedPosition();
-        EquipmentSlot slot = HandTransfer.side(click,stand.getLocation().getYaw(),stand.isSmall());
+        EquipmentSlot slot = HandTransfer.side(click,stand.getLocation().getYaw(),stand.getWidth());
         if (slot == null) return; // center = normal vanilla behavior
         // Keep the head, feet and lower legs available for vanilla armour removal.
         if (HandTransfer.empty(held)) {
@@ -345,7 +394,7 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void onDeath(EntityDeathEvent event) {
-        if (!(event.getEntity() instanceof ArmorStand stand) || !stand.isSmall() || !active(stand)) return;
+        if (!(event.getEntity() instanceof ArmorStand stand) || (!stand.isSmall() && !jumbo(stand)) || !active(stand)) return;
         // Paper 26.4.1 inserts a broken stand's own ordinary item first, then
         // equipment. Only transform that native drop; never create an extra drop.
         var drops = event.getDrops();
@@ -365,6 +414,6 @@ public final class SimpleArmorStand extends JavaPlugin implements Listener {
             if (!HandTransfer.empty(s) && s.isSimilar(expected)) equipmentMatches+=s.getAmount();
         }
         for (ItemStack s:drops) if (s.isSimilar(expected)) dropMatches+=s.getAmount();
-        if (dropMatches > equipmentMatches) drops.set(0,items.mini(first));
+        if (dropMatches > equipmentMatches) drops.set(0,jumbo(stand) ? items.jumbo(first) : items.mini(first));
     }
 }

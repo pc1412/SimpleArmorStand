@@ -6,7 +6,7 @@ import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
 import com.sk89q.worldguard.protection.flags.Flags;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import org.bukkit.Bukkit;
-import org.bukkit.entity.ArmorStand;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.logging.Logger;
@@ -38,11 +38,11 @@ final class WorldGuardAccess implements RegionAccess {
         }
     }
 
-    @Override public boolean permits(Player player, ArmorStand target) {
+    @Override public boolean permits(Player player, Location target) {
         try {
             if (!Bukkit.getPluginManager().isPluginEnabled("WorldGuard"))
                 throw new IllegalStateException("WorldGuard is installed but disabled");
-            var location = BukkitAdapter.adapt(target.getLocation());
+            var location = BukkitAdapter.adapt(target);
             var world = BukkitAdapter.adapt(target.getWorld());
             var platform = wg.getPlatform();
             if (!platform.getGlobalStateManager().get(world).useRegions) return true;

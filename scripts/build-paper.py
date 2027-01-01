@@ -36,6 +36,6 @@ args = build / "javac.args"
 args.write_text("\n".join(["--release","25","-encoding","UTF-8","-cp",quote(classpath),"-d",quote(classes),*[quote(f) for f in source]]),encoding="utf-8")
 subprocess.run([javac,"@"+str(args)],check=True)
 shutil.copytree(root / "src" / "main" / "resources",classes,dirs_exist_ok=True)
-out = build / "SimpleArmorStand-1.0.3.jar"
+out = build / "SimpleArmorStand-1.1.0.jar"
 subprocess.run([jar,"--create","--file",str(out),"-C",str(classes),"."],check=True)
 print(out)

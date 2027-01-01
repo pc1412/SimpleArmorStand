@@ -43,3 +43,16 @@ A separate server/client pair used official WorldGuard 7.0.22 and WorldEdit 7.4.
 - Parent/group/bypass evaluation is delegated to WorldGuard's native query/session APIs; those individual variants were not separately exercised by this harness.
 
 Official release versions: https://modrinth.com/plugin/worldguard/version/7.0.22 and https://modrinth.com/plugin/worldedit/version/7.4.7-beta-01 (runtime test). No WorldGuard/WorldEdit implementation is bundled in the production JAR.
+
+## 1.1.0 jumbo and upgrade regression
+
+The test build was compiled against the actual Paper 26.4.1 build 94-beta and WorldGuard 7.0.22 / WorldEdit 7.4.7-beta-01 APIs. The original offline client and test plugins were extended, and the tested production JAR is identical across the separate runs.
+
+- [Server/client tests](v1.1.0-server-tests.txt): all four size recipes, physical comparator 0–15, previous normal/mini placement and equipment behaviors, 13-pose cycling, obstruction of the expanded footprint, real jumbo scale and center, both hands, native redstone and manual poses, and single body drop plus both equipment drops.
+- [WorldGuard tests](v1.1.0-worldguard-tests.txt): original flag and protection tests, protected opposite corner cancels placement without item loss, member can place jumbo, custom region deny/allow applies to its pose.
+- [Saved-world upgrade tests](v1.1.0-legacy-tests.txt): seed without plugin, install 1.0.3, upgrade to 1.1.0. Existing legacy, distant, armed and unmanaged pending fixtures are not adopted or modified; managed poses and redstone survive restart.
+- [Pose math](v1.1.0-pose-tests.txt): complete presets, all signal indices, angular interpolation and custom degree/radian validation.
+
+The jumbo placement test uses a clear 2×2 footprint with four supporting blocks and four blocks of height. It checks an actual vanilla item-use packet, a non-op player and native death drops. The deliberate choice to reject jumbo dispenser placement has not been exercised as a separate client test. Towny protection on the expanded footprint, performance under very large numbers of stands, and all possible non-vanilla block shapes are not covered.
+
+- [Jumbo persisted-world / analogue sweep](v1.1.0-jumbo-restart-tests.txt): after an orderly shutdown of the WorldGuard native-client test, replace only the test audit plugin with `jumbo-restart/JumboRestartAudit.java` (compiled against Paper and packaged with its plugin.yml). The same placed jumbo survives with its size, managed marker, position and manually chosen pose. All four foot-corner circuits read 15 then 0. The real comparator sweep detects all sixteen strengths, and the simultaneous comparison (8 and 15, then removing the 15 source) confirms maximum selection. Do not install the audit plugin in production.

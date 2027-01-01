@@ -19,6 +19,7 @@ public final class WorldGuardAudit extends JavaPlugin {
     private final NamespacedKey managed = new NamespacedKey("simplearmorstand","managed");
     private World world;
     private ArmorStand stand;
+    private ItemStack jumbo;
     private ProtectedCuboidRegion region, overlap;
     private RegionManager manager;
     private StateFlag custom;
@@ -130,6 +131,40 @@ public final class WorldGuardAudit extends JavaPlugin {
                 }
                 case 10 -> {
                     check(pose()==(lastPose+1)%13,"owner can change pose");
+                    stand.remove();
+                    manager.removeRegion(region.getId());
+                    manager.removeRegion(overlap.getId());
+                    // The original clicked block is outside this region. Only the
+                    // opposite corner of the jumbo footprint is protected.
+                    overlap=new ProtectedCuboidRegion("jumbo_corner",BlockVector3.at(11,100,9),BlockVector3.at(11,103,9));
+                    manager.addRegion(overlap);
+                    ItemStack[] matrix=new ItemStack[9];
+                    java.util.Arrays.fill(matrix,ItemStack.empty());
+                    matrix[0]=ItemStack.of(Material.ARMOR_STAND);
+                    matrix[1]=ItemStack.of(Material.CRIMSON_FUNGUS);
+                    jumbo=Bukkit.craftItemResult(matrix,world).getResult();
+                    p.getInventory().setItemInMainHand(jumbo.clone());
+                }
+                case 11 -> {
+                    check(p.getInventory().getItemInMainHand().isSimilar(jumbo)
+                        && world.getNearbyEntities(new Location(world,11,100,9),1,4,1).stream().noneMatch(e->e instanceof ArmorStand),
+                        "protected opposite footprint corner denies jumbo placement without consuming item");
+                    overlap.getMembers().addPlayer(p.getUniqueId());
+                }
+                case 12 -> {
+                    stand=world.getNearbyEntities(new Location(world,11,100,9),1,4,1).stream()
+                        .filter(ArmorStand.class::isInstance).map(ArmorStand.class::cast).findFirst().orElseThrow();
+                    check(stand.getAttribute(org.bukkit.attribute.Attribute.SCALE).getValue()==2
+                        && p.getInventory().getItemInMainHand().isEmpty(),"member can place jumbo across region corner");
+                    overlap.setFlag(custom,StateFlag.State.DENY);
+                    lastPose=pose();
+                }
+                case 13 -> {
+                    check(pose()==lastPose,"opposite footprint corner custom deny prevents jumbo pose edit");
+                    overlap.setFlag(custom,StateFlag.State.ALLOW);
+                }
+                case 14 -> {
+                    check(pose()==(lastPose+1)%13,"allowed jumbo pose edit");
                     getLogger().info("WG_PASS ALL_WORLDGUARD_TESTS");
                     Bukkit.getScheduler().runTaskLater(this,Bukkit::shutdown,10);
                 }
