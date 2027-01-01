@@ -132,6 +132,8 @@ python3 scripts/build-paper.py /path/to/prepared-paper-server /path/to/annotatio
 
 ## License
 
-저장소 공개와 별도로 라이선스는 아직 지정하지 않았습니다. 추가 사용·재배포 조건은 저장소 소유자의 결정을 따릅니다.
+SimpleArmorStand의 자체 제작 소스 코드와 공식 배포 바이너리(v1.1.0 포함)는 [MIT License](LICENSE)를 따릅니다. 외부 API와 라이브러리의 라이선스는 각 프로젝트의 기존 조건을 따릅니다.
+
+Original SimpleArmorStand source code and official plugin binaries (including v1.1.0) are licensed under the [MIT License](LICENSE). Third-party APIs and libraries retain their respective licenses.
 
 Not affiliated with Mojang, Microsoft, or PaperMC.
